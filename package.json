@@ -1,0 +1,7 @@
+{
+  "name": "optical-lab-vr-2",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": {"test": "node tests/check.cjs"},
+  "devDependencies": {"@napi-rs/canvas": "0.1.100"}
+}
