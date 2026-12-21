@@ -8302,7 +8302,8 @@ function corrRoom(code) {
   const plate = (lines, w, h, bg, fg) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: canvasTexture(512, Math.round(512 * h / w), (cg, W2, H2) => {
     cg.fillStyle = bg; cg.fillRect(0, 0, W2, H2); cg.fillStyle = fg; cg.textAlign = 'center'; cg.textBaseline = 'middle';
     lines.forEach(([t, s], i) => { cg.font = `bold ${s}px system-ui, sans-serif`; cg.fillText(t, W2 / 2, H2 * (i + 0.6) / (lines.length + 0.2)); }); }) }));
-  if (R.kind === 'flim' || R.kind === 'ao') {
+  if (R.kind === 'flim') table(x, zc - 0.3);
+  if (R.kind === 'ao') {
     table(x, zc - 0.3);
     const sign = new THREE.Group(); sign.visible=R.kind!=='flim';sign.position.set(x, 0.9, zc - 0.3); g.add(sign);
     for (const s of [-1, 1]) { const p = plate([['COMING', 64], ['SOON', 64]], 0.5, 0.36, '#ffd400', '#111'); p.material.side = THREE.DoubleSide; p.position.set(0, 0.17, s * 0.06); p.rotation.x = s * -0.32; if (s < 0) p.rotation.y = Math.PI; sign.add(p); }
@@ -9666,10 +9667,223 @@ function instrument(parent,x,y,z,width,angle,tab){
 }
 const labDesk=instrument(scene,1.87,1.72,2.93,1.47,Math.PI,0);
 const lifetimeRoom=corr.rooms.find(r=>r.kind==='flim');
-const lifeDesk=instrument(lifetimeRoom.g,lifetimeRoom.x,1.415,(lifetimeRoom.z0+lifetimeRoom.z1)/2-.20,1.47,0,1);
-for(const side of [-1,1]){
- const foot=box(.06,.20,.25,MAT.dark);foot.position.set(lifetimeRoom.x+side*.53,.998,lifeDesk.m.position.z-.045);lifetimeRoom.g.add(foot)
-}
+const lifeDesk=instrument(lifetimeRoom.g,lifetimeRoom.x-.13,2.04,lifetimeRoom.z1+.035,1.68,0,0);
+// Independent optical bench for the FLIM laboratory (room 2.13).
+const FLIM213 = (() => {
+ const P=Math.PI, H=P/2, xM=-.42, h=.126, za=.192, zb=-.172;
+ const positions=[-.328,.185,.325], samples=['No slide','Bead standard','Cell monolayer','Spheroid'], mags=[20,40,60], focal=[0,4,-3,6];
+ const initial=()=>({angles:[-.2,.2,.2,-.2],light:false,step:.1,tab:0,sample:0,lens:0,z:0,run:false,hold:false,exposure:1,readout:null,dirty:true,last:0,message:''});
+ const s=initial();
+ // Reflect a ray in two tilted planes. Target coordinates are in millimetres.
+ function trace(a=s.angles){
+  let p=V(-.606,h,za),d=V(1,0,0),path=[p.clone()],spots=[],stop=-1;
+  for(let i=0;i<2;i++){
+   const yaw=P/4+a[2*i]*P/180,tilt=a[2*i+1]*P/180;
+   const n=V(Math.sin(yaw)*Math.cos(tilt),-Math.sin(tilt),Math.cos(yaw)*Math.cos(tilt));
+   p=p.clone().addScaledVector(d,V(xM,h,i?zb:za).sub(p).dot(n)/d.dot(n));path.push(p.clone());d.reflect(n);
+  }
+  positions.forEach((x,i)=>{const q=p.clone().addScaledVector(d,(x-p.x)/d.x),u=1000*(q.z-zb),v=1000*(q.y-h),r=Math.hypot(u,v);spots.push({u,v,r});
+   if(stop<0){path.push(q);if(r>14)stop=i}
+  });
+  const angle=1000*Math.atan2(Math.hypot(d.y,d.z),d.x);
+  return {path,spots,stop,angle,ok:angle<=1.8&&spots.every(p=>p.r<=.65)};
+ }
+ function status(){
+  const ray=trace(),sharp=Math.exp(-.5*((s.z-focal[s.sample])/[2.4,1.55,1.1][s.lens])**2);
+  const flux=ray.stop<0?Math.exp(-.55*ray.spots[2].r**2-.08*ray.angle**2):0;
+  return {ray,sharp,flux,ready:s.light&&ray.ok&&!!s.sample&&sharp>=.8};
+ }
+ function action(key,val=0){
+  s.dirty=true;s.message='';
+  if(key==='tab'){s.tab=val;return}
+  if(key==='reset'){Object.assign(s,initial());return}
+  if(key==='step'){s.step=s.step===.1?.01:.1;return}
+  if(key==='hold'){if(s.run)s.hold=!s.hold;return}
+  if(key==='exposure'){s.exposure=s.exposure===4?1:2*s.exposure;if(s.run)s.hold=false;else s.readout=null;return}
+  if(key==='run'){
+   if(s.run){s.run=s.hold=false;return}
+   const t=status();
+   if(!s.light||!t.ray.ok){s.tab=0;s.message='Centre both targets and the port before starting a scan.';return}
+   if(!t.ready){s.tab=1;s.message=s.sample?'Adjust Z until sharpness exceeds 80%.':'Load a sample first.';return}
+   s.tab=2;s.run=true;s.hold=false;s.last=0;return
+  }
+  s.run=s.hold=false;s.readout=null;
+  if(key==='pilot'){s.light=!s.light;s.tab=0}
+  if(key==='trim'){const i=Math.abs(val)-1;s.angles[i]=Math.round(Math.max(-1,Math.min(1,s.angles[i]+Math.sign(val)*s.step))*100)/100;s.tab=0}
+  if(key==='slide'){s.sample=s.sample%3+1;s.z=0;s.tab=1}
+  if(key==='lens'){s.lens=(s.lens+1)%3;s.tab=1}
+  if(key==='z'){s.z=Math.max(-12,Math.min(12,s.z+val));s.tab=1}
+ }
+ const root=new THREE.Group();root.name='FLIM optical bench';root.position.set(lifetimeRoom.x,.9,(lifetimeRoom.z0+lifetimeRoom.z1)/2-.3);lifetimeRoom.g.add(root);
+ const black=0x192430,gun=0x394552,steel=0xaebdca,ivory=0xe6e7df,blue=0x137e9e,gold=0xdb9b40;
+ // Batch repeated mechanical parts into two draw calls for WebXR.
+ const data=[[],[]],pose=new THREE.Object3D();
+ function part(k,color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+  pose.position.set(x,y,z);pose.scale.set(w,h,d);pose.rotation.set(rx,ry,rz);pose.updateMatrix();data[k].push([pose.matrix.clone(),new THREE.Color(color)])
+ }
+ const b=(...a)=>part(0,...a),c=(col,x,y,z,r,h,...a)=>part(1,col,x,y,z,r,h,r,...a);
+ function mount(m,x,y,z,rx=0,ry=0,parent=root){parent.add(m);m.position.set(x,y,z);m.rotation.set(rx,ry,0,'YXZ');return m}
+ function shape(geo,color,x,y,z,rx=0,ry=0,parent=root){return mount(new THREE.Mesh(geo,std(color,.3,.35)),x,y,z,rx,ry,parent)}
+ function cyl(col,x,y,z,r,l,rx=0,rz=0,parent=root){const m=shape(new THREE.CylinderGeometry(r,r,l,24),col,x,y,z,rx,0,parent);m.rotation.z=rz;return m}
+ function bind(m,key,val){m.userData.onClick=()=>{action(key,val);paintDesk(lifeDesk);tone(810,.03,0,.02)};clickables.push(m);return m}
+ function badge(label,x,y,z,w,hh,bg='#162334',fg='#dff7ff'){
+  const map=canvasTexture(512,Math.round(512*hh/w),(g,W,H)=>{g.fillStyle=bg;g.fillRect(0,0,W,H);g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.floor(.70*H)+'px sans-serif';g.fillText(label,W/2,H*.53,W*.94)});
+  mount(new THREE.Mesh(new THREE.PlaneGeometry(w,hh),new THREE.MeshBasicMaterial({map})),x,y,z)
+ }
+ // Pulsed diode and sync electronics.
+ b(black,-.753,.016,za,.275,.032,.188);b(gun,-.76,.106,za,.228,.16,.156);b(blue,-.76,.161,za,.23,.019,.158);
+ for(let i=0;i<12;i++)b(black,-.863+i*.018,.194,za,.009,.016,.145);
+ c(steel,-.63,h,za,.037,.032,0,0,H);c(black,-.611,h,za,.027,.01,0,0,H);
+ const pilot=bind(cyl(0xb74335,-.78,.212,za,.032,.024),'pilot');
+ badge('PULSED SOURCE  /  485 nm',-.76,.124,.271,.19,.041);
+ b(ivory,-.704,.085,-.274,.32,.17,.27);b(black,-.704,.088,-.134,.3,.134,.012);b(blue,-.704,.144,-.125,.294,.011,.009);
+ badge('TCSPC  /  SYNC',-.704,.122,-.124,.22,.029,'#101b24','#76efc4');
+ for(let j=0;j<3;j++){const x=-.79+j*.084;c(steel,x,.073,-.118,.021,.027,H);c(black,x,.073,-.1,.015,.015,H)}
+ function cable(...pts){shape(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>V(...p))),28,.005,6,false),black,0,0,0)}
+ cable([-.79,.073,-.09],[-.82,.025,.006],[-.87,.045,.074],[-.852,.09,.12]);
+ cable([-.622,.073,-.09],[-.58,.012,.002],[-.3,.007,.09],[.1,.008,.15],[.176,.048,.018],[.176,.084,-.02]);
+ // Mirrors on tip/tilt mounts, irises on post holders.
+ function post(x,z){b(gun,x,.009,z,.11,.018,.09);c(black,x,.047,z,.023,.064);c(steel,x,.085,z,.013,.045);for(const a of [-1,1])c(steel,x+a*.041,.02,z,.007,.006)}
+ const mirrors=[za,zb].map((z,i)=>{
+  post(xM,z);const m=mount(new THREE.Group(),xM,h,z),sign=i?1:-1;
+  mount(box(.089,.089,.021,std(black)),0,0,-sign*.024,0,0,m);
+  for(const [a,b] of [[-.035,.035],[.035,-.035],[.035,.035]])cyl(steel,a,b,-sign*.03,.007,.054,H,0,m);
+  cyl(gun,0,0,-sign*.009,.036,.014,H,0,m);cyl(0xb4edff,0,0,-sign*.0015,.031,.003,H,0,m);
+  badge(i?'M2':'M1',-.47,.031,z+.024,.057,.034,'#152634','#ffdf95');return m
+ });
+ for(const x of positions.slice(0,2)){post(x,zb);shape(new THREE.TorusGeometry(.024,.01,12,36),black,x,h,zb,0,H);shape(new THREE.TorusGeometry(.016,.002,8,32),gold,x-.009,h,zb,0,H)}
+ // Photon detector and inverted microscope.
+ b(black,.175,.084,-.066,.138,.104,.092);b(blue,.175,.084,-.013,.14,.098,.021);badge('SPAD',.175,.11,-.001,.11,.032);
+ c(gun,.283,.084,-.066,.032,.084,0,0,H);
+ const X=.54,Z=-.05;
+ b(black,X,.021,-.067,.452,.042,.519);b(ivory,X,.071,-.065,.436,.078,.5);
+ b(ivory,X,.13,-.135,.426,.095,.344);b(blue,X,.162,-.135,.428,.014,.347);
+ c(black,.333,h,zb,.038,.01,0,0,H);c(gold,.327,h,zb,.025,.004,0,0,H);
+ b(ivory,X,.347,-.278,.126,.473,.098);b(gun,X,.372,-.218,.084,.33,.026);
+ b(ivory,X,.571,-.165,.139,.071,.308);c(gun,X,.51,Z,.046,.068);c(steel,X,.464,Z,.034,.035);c(black,X,.435,Z,.024,.026);
+ const knobs=[];
+ for(const side of [-1,1]){
+  b(black,X+side*.123,.291,Z,.161,.034,.32);b(gun,X,.291,Z+side*.101,.086,.034,.118);b(steel,X+side*.18,.314,Z,.023,.014,.28);
+  b(gun,X+side*.15,.228,Z,.038,.108,.058);c(black,X+side*.233,.097,.049,.067,.046,0,0,H);
+  const k=bind(cyl(steel,X+side*.263,.097,.049,.042,.023,0,H),'z',side);knobs.push(k);mount(box(.012,.024,.006,std(black)),.035,0,0,0,0,k);
+  c(black,X+side*.28,.097,.049,.024,.019,0,0,H);
+  for(const [r,l,t,col] of [[.034,.103,0,ivory],[.025,.076,.077,black],[.029,.012,.092,blue],[.032,.028,.125,black],[.022,.006,.14,0x517895]])c(col,X+side*.037,.178+t*.65,.158+t*.76,r,l,.863)
+ }
+ b(ivory,X,.135,.107,.167,.085,.144);b(gun,X,.16,.14,.15,.057,.08);
+ const stage=bind(mount(box(.16,.013,.087,std(0xa6ccd4,.1,.2,{transparent:true,opacity:.28})),X,.315,Z),'slide');
+ const slide=mount(box(.131,.005,.059,std(0x97deea,.1,.12,{transparent:true,opacity:.64})),X,.326,Z);
+ const specimen=cyl(blue,X,.331,Z,.023,.004);
+ bind(cyl(gun,X,.188,Z-.052,.091,.028),'lens');
+ const lenses=[0,1,2].map(i=>{
+  const g=mount(new THREE.Group(),X,.203,Z);
+  for(const [r,y,l,col] of [[.028,.011,.022,black],[.023,.04,.04,steel],[.024,.044,.009,[gold,blue,ivory][i]],[.016,.066,.016,gun],[.01,.076,.005,steel]])cyl(col,0,y,0,r,l,0,0,g);
+  return g
+ });
+ data.forEach((list,i)=>{const m=new THREE.InstancedMesh(i?new THREE.CylinderGeometry(1,1,1,24):new THREE.BoxGeometry(),std(0xffffff,.23,.38),list.length);list.forEach(([mat,col],j)=>{m.setMatrixAt(j,mat);m.setColorAt(j,col)});root.add(m)});
+ // Front-panel keys provide direct physical control with controller ray or mouse.
+ function strip(x,w,labels,actions){
+  const z=.395,tilt=-1.16;mount(box(w+.012,.139,.029,std(black)),x,.048,z,tilt);
+  const map=canvasTexture(1024,Math.round(1024*.13/w),(g,W,H)=>{
+   const n=W/labels.length;g.fillStyle='#102130';g.fillRect(0,0,W,H);
+   labels.forEach((l,i)=>{g.fillStyle=i===0?'#106572':'#334d62';g.fillRect(i*n+5,6,n-10,H-12);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='bold 36px sans-serif';g.fillText(l,(i+.5)*n,H*.5,n-20)})
+  });
+  const m=mount(new THREE.Mesh(new THREE.PlaneGeometry(w,.13),new THREE.MeshBasicMaterial({map})),x,.063,z+.006,tilt);
+  m.userData.onClick=()=>{if(!lastPick?.uv)return;action(...actions[Math.max(0,Math.min(actions.length-1,Math.floor(lastPick.uv.x*actions.length)))]);paintDesk(lifeDesk);tone(810,.03,0,.02)};
+  clickables.push(m)
+ }
+ strip(-.439,.89,['PILOT','M1 Y−','M1 Y+','M1 P−','M1 P+','M2 Y−','M2 Y+','M2 P−','M2 P+'],[['pilot'],...[-1,1,-2,2,-3,3,-4,4].map(i=>['trim',i])]);
+ strip(.452,.85,['SLIDE','LENS','Z −','Z +','SCAN'],[['slide'],['lens'],['z',-1],['z',1],['run']]);
+ const beamMat=new THREE.MeshBasicMaterial({color:0x54ffad,toneMapped:false});
+ const beams=Array.from({length:5},()=>mount(new THREE.Mesh(new THREE.CylinderGeometry(.0016,.0016,1,8),beamMat),0,0,0));
+ const spot=mount(new THREE.Mesh(new THREE.SphereGeometry(.004,12,8),beamMat),0,0,0);
+ function sync(ray){
+  pilot.material.color.set(s.light?0x52ff9f:0xbc493c);
+  mirrors.forEach((m,i)=>m.rotation.set(s.angles[2*i+1]*P/180,P/4+s.angles[2*i]*P/180,0,'YXZ'));
+  stage.position.y=.315+s.z*1e-6;slide.position.y=stage.position.y+.011;specimen.position.y=stage.position.y+.016;
+  knobs.forEach((k,i)=>k.rotation.x=(i?1:-1)*s.z*P/18);
+  slide.visible=specimen.visible=!!s.sample;specimen.material.color.set([0,0xffbd4d,0x27e092,0x9050c7][s.sample]);
+  lenses.forEach((m,i)=>{const a=(i-s.lens)*2*P/3;m.position.set(X+.052*Math.sin(a),.203,Z+.052*(Math.cos(a)-1))});
+  beamMat.color.set(s.run&&!s.hold?0x56aaff:0x67ffac);
+  beams.forEach((m,i)=>{m.visible=s.light&&i+1<ray.path.length;if(m.visible){const p=ray.path[i],q=ray.path[i+1],dir=q.clone().sub(p);m.position.lerpVectors(p,q,.5);m.scale.y=dir.length();m.quaternion.setFromUnitVectors(V(0,1,0),dir.normalize())}});
+  spot.visible=s.light;spot.position.copy(ray.path.at(-1))
+ }
+ function field(x,y){
+  const scale=40/mags[s.lens];x*=scale;y*=scale;
+  if(s.sample===1){const u=x*4.2+.26*Math.sin(y*7),v=y*4.2+.23*Math.sin(x*8);return {light:Math.exp(-46*((u-Math.round(u))**2+(v-Math.round(v))**2)),tau:2.5}}
+  const f=fieldV2(x,y,0),r=Math.hypot(x,y);
+  return s.sample===2?{light:f.light,tau:2.85+f.dt}:{light:f.light/(1+Math.exp(35*(r-.77))),tau:1.65+1.4*Math.min(1,r)+.4*f.dt}
+ }
+ const map=document.createElement('canvas');map.width=map.height=112;const mg=map.getContext('2d');let mapKey='';
+ function image(g,t,life){
+  g.fillStyle='#021018';g.fillRect(29,142,336,336);
+  if(!s.sample||!s.light||!t.flux||life&&!s.readout)return;
+  const id=[s.sample,s.lens,s.z,t.flux,life].join('/');
+  if(mapKey!==id){
+   const n=112,blur=Math.round((1-t.sharp)*4),a=[],tau=[],im=mg.createImageData(n,n);
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++){const f=field((x-56)/56,(y-56)/56);a.push(f.light);tau.push(f.tau)}
+   const sample=(i,j)=>a[Math.max(0,Math.min(n-1,i))+Math.max(0,Math.min(n-1,j))*n];
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=y*n+x,k=i*4,l=Math.min(1,(sample(x,y)+sample(x-blur,y)+sample(x+blur,y)+sample(x,y-blur)+sample(x,y+blur))/5*t.flux*(.38+.82*t.sharp));
+    const u=Math.max(0,Math.min(1,(tau[i]-1)/3)),col=life?[Math.min(1,u*2),1-Math.abs(u-.5)*1.5,Math.min(1,(1-u)*1.8)]:[.43,1,.83];
+    for(let j=0;j<3;j++)im.data[k+j]=255*l*col[j];im.data[k+3]=255
+   }
+   mg.putImageData(im,0,0);mapKey=id
+  }
+  g.imageSmoothingEnabled=true;g.drawImage(map,29,142,336,336);g.fillStyle='#fff';g.fillRect(180,309,34,2);g.fillRect(196,293,2,34)
+ }
+ function draw(d){
+  const now=performance.now(),live=s.run&&!s.hold;if(!s.dirty&&(!live||now-s.last<300))return;
+  const t=status(),ray=t.ray,g=d.g;if(s.dirty)sync(ray);
+  if(live){s.readout=decayV2(field(0,0).tau,2100*t.sharp*t.flux*s.exposure);s.last=now}
+  s.dirty=false;d.buttons=[];
+  const ink='#ebf6ff',mint='#61ebcb',amber='#ffc473',muted='#a5bfce',base='#091824';
+  const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+  function text(str,x,y,size=24,color=ink,w=966,align='left'){g.font='600 '+size+'px system-ui,sans-serif';g.textAlign=align;g.fillStyle=color;g.fillText(str,x,y,w)}
+  function key(x,y,w,h,label,act,val=0,on=false){d.buttons.push({x,y,w,h,fn:()=>action(act,val)});g.fillStyle=on?mint:'#244358';g.beginPath();g.roundRect(x,y,w,h,8);g.fill();text(label,x+w/2,y+h*.64,25,on?base:ink,w-14,'center')}
+  rect(0,0,1024,640,base);text('FLIM   /   2.13',27,52,31,mint);
+  ['Align','Focus','TCSPC'].forEach((l,i)=>key(288+240*i,16,228,56,l,'tab',i,i===s.tab));rect(27,87,970,2,'#274153');
+  let hint='';
+  if(s.tab===0){
+   for(let i=0;i<2;i++){
+    const x=145+i*248,y=244,p=ray.spots[i],ok=s.light&&(ray.stop<0||ray.stop>=i);
+    const circle=(x,y,r,c,fill=false)=>{g.beginPath();g.arc(x,y,r,0,2*P);g.strokeStyle=g.fillStyle=c;g.lineWidth=2;fill?g.fill():g.stroke()};
+    text(i?'FAR':'NEAR',x,125,23,muted,210,'center');circle(x,y,102,'#020d16',true);
+    for(const R of [102,71,35,5])circle(x,y,R,R===71?muted:'#315067');rect(x-101,y,202,1,'#517486');rect(x,y-101,1,202,'#517486');
+    if(ok){const k=Math.min(5.07,99/(p.r||1));circle(x+p.u*k,y-p.v*k,13,'#65fdda44',true);circle(x+p.u*k,y-p.v*k,6,p.r<=.65?mint:amber,true)}
+    text(!s.light?'OFF':ok?p.r.toFixed(2)+' mm':'BLOCKED',x,382,26,ok&&p.r<=.65?mint:amber,220,'center')
+   }
+   text('STEERING',540,123,21,muted);key(778,99,217,48,'Step '+s.step.toFixed(2)+'°','step');
+   s.angles.forEach((v,i)=>{const y=159+i*63;text('M'+(i<2?1:2)+(i%2?'   Pitch':'   Yaw'),537,y+34,23);text(v.toFixed(2)+'°',765,y+34,23,muted,98,'right');key(781,y,100,55,'−','trim',-i-1);key(892,y,103,55,'+','trim',i+1)});
+   text('Offset ≤ 0.65 mm     /     Angle ≤ 1.8 mrad',28,433,22,muted,488);
+   text(s.light?'Port   '+(ray.stop<0||ray.stop===2?ray.spots[2].r.toFixed(2)+' mm':'Blocked')+'  /  '+ray.angle.toFixed(2)+' mrad':'No beam',536,433,23,ray.ok?mint:amber,460);
+   key(28,475,275,69,s.light?'Pilot ON':'Pilot OFF','pilot',0,s.light);key(318,475,250,69,'Reset bench','reset');key(583,475,412,69,'Load & focus  →','tab',1,ray.ok&&s.light);
+   const i=s.angles.findIndex(v=>Math.abs(v)>=s.step*.51);
+   hint=!s.light?'Switch on the pilot beam.':ray.ok?'Beam centred. Select Focus to load a slide.':i<0?'Switch to 0.01° for fine steering.':'Try M'+(i<2?1:2)+(i%2?' pitch ':' yaw ')+(s.angles[i]>0?'−':'+')+'  ·  Centre both targets.'
+  }else{
+   const life=s.tab===2,q=s.readout;text(life?'LIFETIME   /   ns':'INTENSITY',29,127,22,muted);image(g,t,life);
+   if(!s.sample||!s.light||!ray.ok||life&&!q)text(!s.light||!ray.ok?'Align beam':!s.sample?'Load slide':life?'Awaiting scan':'',197,321,24,ink,310,'center');
+   if(!life){
+    key(403,117,365,66,s.sample?samples[s.sample]+'  ↻':'Load slide','slide');key(782,117,212,66,mags[s.lens]+'×  ↻','lens');
+    text('Axial position',405,240,26,muted);text(s.z.toFixed(2)+' µm',994,240,34,ink,254,'right');[-1,-.25,.25,1].forEach((v,i)=>key(403+150*i,265,141,64,(v>0?'+':'')+v,'z',v));
+    const usable=s.sample&&s.light&&ray.ok;text('Image sharpness',404,384,24,muted);text(usable?Math.round(t.sharp*100)+'%':'—',992,384,26,t.ready?mint:amber,120,'right');
+    rect(404,404,589,13,'#264257');rect(404,404,usable?589*t.sharp:0,13,mint);text(samples[s.sample]+'   /   '+mags[s.lens]+'×',29,520,23,muted,340);
+    key(403,464,591,78,'Start TCSPC  →','run',0,t.ready);
+    hint=!s.light||!ray.ok?'Centre both targets in Align first.':!s.sample?'Load a bead standard or biological sample.':t.ready?'In focus. Start TCSPC or fine-tune Z.':'Adjust Z '+(s.z<focal[s.sample]?'up (+)':'down (−)')+' to sharpen the image.'
+   }else{
+    for(let i=0;i<300;i++){const u=i/300;rect(46+i,492,1,11,'rgb('+Math.round(255*Math.min(1,u*2))+','+Math.round(255*(1-Math.abs(u-.5)*1.5))+','+Math.round(255*Math.min(1,(1-u)*1.8))+')')}
+    text('1',45,533,22);text('4 ns',345,533,22,ink,100,'right');text('CENTRE DECAY',404,126,22,muted);text(live?'● LIVE':s.hold?'HELD':'IDLE',994,126,23,live?mint:amber,150,'right');
+    for(let i=0;i<=4;i++){rect(406,153+i*45,580,1,'#284153');rect(406+i*145,153,1,181,'#284153');text((3.2*i).toFixed(1),406+i*145,360,19,muted,70,'center')}
+    if(q){const peak=Math.max(...q.h,1);q.h.forEach((v,i)=>rect(406+i*4.52,333-178*v/peak,3.8,178*v/peak,mint))}
+    text(q&&q.tau?q.tau.toFixed(2)+' ns':'— ns',406,426,42,mint);text((q?q.n:0)+' photons',994,426,26,ink,270,'right');
+    key(404,473,192,68,'Exposure '+s.exposure+'×','exposure');key(607,473,174,68,s.hold?'Resume':'Hold','hold',0,s.hold);key(792,473,203,68,s.run?'Stop':'Scan','run',0,t.ready);
+    hint=samples[s.sample]+'   /   '+mags[s.lens]+'×    ·    Simulated field    /    100 ps bins    /    Time in ns'
+   }
+  }
+  rect(0,567,1024,73,'#102d3c');text(s.message||hint,28,612,25,s.message?amber:ink);d.tex.needsUpdate=true
+ }
+ function update(eye){if(s.run&&!s.hold&&(eye.z>lifetimeRoom.z0||eye.z<lifetimeRoom.z1||Math.abs(eye.x-lifetimeRoom.x)>1.5)){action('hold');draw(lifeDesk)}}
+ return {draw,update,action,status,state:s,root}
+})();
 const turretV2=microscope.userData.turret;
 for(const m of turretV2.children){m.userData.onClick=turnObjective;clickables.push(m)}
 function attachDials(o){
@@ -9729,6 +9943,7 @@ function acquireV2(){
  v2.field={base,mix,brightness,a:demo?0:a,b:demo?0:b,demo,z,scale:60/v2.zoom};
 }
 function paintDesk(d){
+ if(d===lifeDesk)return FLIM213.draw(d);
  const {g,tab}=d;d.buttons=[];const c1='#112636',c2='#244255';
  function fill(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
  function txt(str,x,y,size=24,col=ice,max=966){g.fillStyle=col;g.font='600 '+size+'px system-ui,sans-serif';g.fillText(str,x,y,max)}
@@ -9932,6 +10147,7 @@ function castV2(t,dt,eye,here){
  if(useCast){castModels.expression(p.head,t,0);syllableV2(p.head,p.speech,a)}
 }
 function labUpdate(dt,t,eye){
+ FLIM213.update(eye);
  const here=headInLab(eye.x,eye.z);
  lightV2(dt,here);castV2(t,dt,eye,here);
  turretV2.rotation.y+=(v2.target-turretV2.rotation.y)*(1-Math.exp(-dt*10));
@@ -10125,6 +10341,12 @@ addEventListener('pointermove',e=>{
 
 function launchReview(){setTier('align');loadLevel(2);startLevel();}
 if(!intro.active&&location.hash==='#review')launchReview();
+if(!intro.active&&new URLSearchParams(location.search).has('flim')){
+ outside='corridor';labDoor.target=hinge.rotation.y=DOOR_OPEN;
+ lifetimeRoom.door.ang=lifetimeRoom.door.target=lifetimeRoom.door.pivot.rotation.y=1.45;
+ corridor.visible=lifetimeRoom.g.visible=true;
+ camera.position.set(lifetimeRoom.x,1.6,-6.43);orbit.target.set(lifetimeRoom.x,1.42,-8.22);orbit.update()
+}
 
 
 renderer.setAnimationLoop(() => {
