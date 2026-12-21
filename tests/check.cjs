@@ -21,7 +21,7 @@ let labDresser=null,failing=null;
 microscope.userData.turret=new G();scene.add(rig);rig.add(camera);room.add(corr.ward.narnia);
 const syntax=require('node:child_process').spawnSync(process.execPath,['--input-type=module','--check'],{input:src});
 assert.equal(syntax.status,0,syntax.stderr.toString());
-eval(get('const v2={','const useCast=')+get('const SAMPLES =','const PINHOLES')+get('// Shared physical instrument','function launchReview')+`
+eval(get('const v2={','const useCast=')+get('const SAMPLES =','const PINHOLES')+get('// Shared physical instrument','function launchReview').replace(/const FLIM213 = \(\(\) => \{[\s\S]*?(?=const turretV2=)/,'const FLIM213={draw(){},update(){}};\n')+`
 const port=new G();port.userData.reactive=true;microscope.add(port);microscope.userData.lit=true;
 game.segs=[{hit:port,p:.005}];
 for(let i=0;i<200;i++){game.segs[0].p=.005*(.85+.06*Math.sin(i*.17));if(i>61&&i<92)game.segs[0].p=.0004;acquireV2()}
