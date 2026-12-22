@@ -21,6 +21,8 @@ The AFIG console sits beside the main level board. Use the mouse or controller r
 | Alignment | Select a bench mirror and adjust yaw in 0.01°, 0.05° or 0.1° increments. The blue and brass screws work directly. Select the turret to change magnification and field width. |
 | Lab | Cycle brightness, mute the hum, call a visitor or open the corridor outside a safety or lava challenge. An inspection can also occur during play. |
 
+**Phone and tablet controls** — a touch D-pad appears after the title screen on devices with a coarse pointer. Hold ↑/↓ for forward/back and ←/→ to strafe; slide a thumb across the pad or hold two directions to move diagonally. Drag the scene to look around and tap or drag the equipment as usual. The D-pad disappears in immersive VR. For desktop testing, append `?touch=1` (or `&touch=1` to an existing query).
+
 **Shortcuts** include L for lights, H for hum, O for objectives, J for Reviewer 2 and Shift+J for an inspection. V remains the IR viewer.
 
 In Stores (2.17), open the wardrobe and walk through. Drag to look around on desktop. Walk towards the lamp and the gate or select the sign. Inside the hall select the plaque above the thrones. Walk back through the arches or press Escape to return to Stores. The lab timer pauses during this trip.
@@ -37,6 +39,6 @@ The FLIM display uses an illustrative synthetic field and a 128-bin, 12.8 ns dec
 
 ## Tests
 
-Run `npm install` then `npm test` with Node 20 or later. The tests use the canvas package and Three.js r169. The test checks module syntax and exercises the console, lifetime statistics, mirror adjustments, visitors and winter transitions with simulated scene objects. A second test uses actual Three.js ray intersections to exercise the room 2.13 bench. Neither test launches WebXR.
+Run `npm install` then `npm test` with Node 20 or later. The tests use the canvas package and Three.js r169. The test checks module syntax and exercises the console, lifetime statistics, mirror adjustments, visitors and winter transitions with simulated scene objects. A second test uses actual Three.js ray intersections to exercise the room 2.13 bench. A third test exercises mobile input, movement, multiple pointers, cancellation, keyboard compatibility and XR visibility. These tests do not launch WebXR.
 
 Before release on a physical headset check both eye views, shutter and goggles, controller grip, trigger and haptics, headset audio, the portal return and frame rate with the room lights dimmed. Use the calibration standards to check acquisition without aligning the microscope first.

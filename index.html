@@ -25,6 +25,33 @@
   #hud button { margin-top:0; white-space:nowrap; background:none; border:0; color:var(--muted); padding:0; cursor:pointer; font:inherit; text-decoration:underline; }
   #hud.min .more { display:none; }
   #load { position:fixed; inset:0; display:grid; place-items:center; color:var(--muted); font-size:14px; pointer-events:none; }
+  /* Thumb-sized controls for touch play. The game canvas remains free for looking and selecting optics. */
+  #phonePad[hidden] { display:none; }
+  #phonePad {
+    --key:clamp(44px, min(13vw, 14vh), 59px);
+    position:fixed; left:max(12px, env(safe-area-inset-left)); bottom:max(14px, env(safe-area-inset-bottom));
+    z-index:35; color:#edf5fa; touch-action:none; user-select:none; -webkit-user-select:none;
+    -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;
+    pointer-events:none;
+  }
+  #phonePad .pad-label { font-size:10px; font-weight:700; letter-spacing:.16em; text-align:center;
+    margin-bottom:5px; text-shadow:0 1px 4px #000; opacity:.9; }
+  #phonePad .pad-grid { display:grid; grid-template-columns:repeat(3,var(--key)); grid-template-rows:repeat(3,var(--key));
+    gap:4px; touch-action:none; }
+  #phonePad button { display:grid; place-items:center; min-width:0; padding:0;
+    border:1px solid rgba(220,237,247,.38); border-radius:12px;
+    color:#edf5fa; background:rgba(11,21,33,.67); box-shadow:0 2px 7px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.1);
+    font-family:system-ui,sans-serif; font-size:23px; line-height:1;
+    touch-action:none; pointer-events:auto; -webkit-tap-highlight-color:transparent; cursor:pointer; }
+  #phonePad button[aria-pressed="true"] { color:#051b21; background:#76edda; border-color:#b2fff1; box-shadow:0 0 12px rgba(84,228,202,.28); }
+  #phonePad [data-dir="w"] { grid-area:1 / 2; }
+  #phonePad [data-dir="a"] { grid-area:2 / 1; }
+  #phonePad [data-dir="d"] { grid-area:2 / 3; }
+  #phonePad [data-dir="s"] { grid-area:3 / 2; }
+  #phonePad button:focus-visible { outline:2px solid #b2fff1; outline-offset:2px; }
+  @media (max-width:800px), (any-pointer:coarse) {
+    #hud:not(.min) { max-height:45vh; max-height:45dvh; }
+  }
 </style>
 </head>
 <body>
@@ -38,7 +65,18 @@
     <p><b>0 · Safety</b> is a laser safety induction: close the door, switch on the warning lamp, pick the right goggles from the rack, find the stray reflection, measure the power, classify the laser, dump the beam and close the shutter. Do anything unsafe (shutter open too early, no or wrong goggles, a hand or your eye in the beam) and everything stops: you're back at the start and the supervisor tells you exactly what you did wrong. Finish to get a certificate. Tick <b>Extreme safety</b> on the main menu and the beam does real damage: look into it and it burns a permanent dark patch into that eye where it hit the retina; put a hand in a beam over 1 W and whatever was in it (fingertip, finger, or the whole hand) comes off and falls on the floor; and wherever a beam ends on something black (a rucksack, a box of old mounts, a mount) it catches fire. Injuries last until you go back to the menu.</p>
     <p>Three stages: <b>1 · Mirrors</b> (steer the beam), <b>2 · Lenses</b> (expand and collimate the beam to fill the new objective's back aperture; lenses and curved mirrors centre themselves on the beam when you let go, and the beam's real width is drawn as it focuses and expands), <b>3 · Alignment</b> (two irises fixed on the microscope axis: the expanded beam must pass through the middle of both, so it arrives on axis and square), and <b>4 · Experiments</b>: adaptive optics. Build a closed-loop AO system from a 37-actuator deformable mirror, a 50:50 beamsplitter and a 15×15 Shack–Hartmann wavefront sensor: expand the beam onto the DM, relay the DM onto the microscope pupil, and send the light returning from the sample (the guide star) back through the DM to the sensor, which must also be conjugate to the DM. The AO controller (back left of the table) shows the spots, the measured wavefront and the actuators, with Flat, Calibrate, Loop and gain buttons, and sets the phase plate's aberration (astigmatism, coma, trefoil, spherical or random) and size. Aberrations also come from tilted lenses and from the sample itself, which gets worse the deeper you focus into the spheroid. What's left uncorrected shapes the image through the real point spread function, worked out from the residual wavefront by Fourier transform (confocal: excitation PSF × pinhole-filtered detection PSF) at 3×3 points across the field, so a DM that isn't conjugate to the pupil corrects the centre but not the edges. The beads sample (zoomed to a 20 µm field) draws every bead with the PSF at its own defocus: focus through astigmatic beads and watch the lines flip, or look for comet tails (coma), three-lobed spots (trefoil) and haloes (spherical). The AO controller shows the PSF too. <b>AO Bench</b> is the same kit with no checklist. <b>Holographic Beamlets</b>: a phase-only SLM (1920×1080 LCOS, 8 µm pixels, 8-bit) splits the beam into an array of beamlets on a white screen. The SLM controller runs Gerchberg–Saxton or weighted GS (on the real beam on the SLM, in the background) and shows the SLM phase, the simulated focal plane and the convergence; pick a pattern (grids, a line, a ring, KCL, random), its spacing, and the blazed grating that moves the pattern off the zero order. Where the beamlets land comes from the traced optics: at a Fourier plane, or an image of it, they're sharp dots; elsewhere each one is smeared by the beam size. Light the SLM within 10° of normal (a splitter in front of it gives 0°), or the zero order grows. <b>SLM Bench</b> is the open version. Both have ⚙ Auto setup. Two labs: the normal lab, and <b>The Floor is Lava</b>, where the volcanology lab next door has sprung a leak. Stay on the stepping stones; the optical table is lava proof.</p>
     <p><b>Quest:</b> <kbd>ENTER VR</kbd>. Point at the wall panel and pull the trigger to choose a game. Either hand grabs with grip or trigger: reach in and pick a part up to lift, tilt and carry it (or pass it to your other hand), and when you let go it drops back onto the table, upright, on the nearest grid spot and snap angle. Point at a part to slide it along the table from a distance. Let go of the trigger to point your index finger and you can press the buttons on the laser controller, the microscope pad and the wall panel by pushing them. While holding a part at a distance: twist your wrist to turn it, <kbd>A</kbd>/<kbd>X</kbd> and <kbd>B</kbd>/<kbd>Y</kbd> turn it one step, the thumbstick slides it (lenses and curved mirrors creep slowly, for fine focusing), and clicking the thumbstick changes the rotation snap (free, 1°, 5°, 15°, 45°; also on the wall panel; 5° to start). Put a part back in the tray to remove it. When the light is in, the monitor shows a live confocal image: grab the focus knobs on the microscope's right side and turn them like real knobs, by twisting your wrist or moving your hand round the rim, or push the thumbstick (big knob coarse, small knob fine), switch between confocal and widefield, set the pinhole and change the sample with the buttons under the monitor, and use the joystick to move the stage. The box beside the laser tunes it from 350 to 1064 nm; UV and IR beams are invisible, so pick up a detector card from the rack next to it and hold it in the beam to see where it goes, or pick up the IR viewer next to the controller and hold it to your eye: UV and near-IR beams show up green through it. Walking: the left stick moves you the way you're looking and the right stick turns (smooth by default). On the wall panel's title screen you can switch to snap turning (45° or 30°), swap the sticks, and set your eye height (1.75 m to start; 1.6, 1.9, or your real height).</p>
+    <p><b>Phone / tablet:</b> Hold the arrows to walk or strafe. Slide across the pad for diagonal movement. Drag empty space to look around and tap or drag equipment to interact.</p>
     <p><b>Desktop:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys walk you about (useful if the door ever opens somewhere unexpected); click the panel buttons; drag parts; mouse wheel over a part turns it one snap step, 5° to start (<kbd>Shift</kbd> for 1°; change the snap on the wall panel); drag the joystick; drag a focus knob up/down or use the mouse wheel over it to focus; click the buttons under the monitor; the box beside the laser changes its wavelength (350–1064 nm; UV and IR beams are invisible: drag a detector card from the rack into the beam to find them, or press <kbd>V</kbd> to look through the IR viewer); <kbd>[</kbd>/<kbd>]</kbd> nudge the lens or curved mirror under the mouse 1 mm along its axis (<kbd>Shift</kbd> for 5 mm); drag empty space to orbit; <kbd>M</kbd> returns to the main menu.</p>
+  </div>
+</div>
+
+<div id="phonePad" role="group" aria-label="Touch movement controls" hidden>
+  <div class="pad-label" aria-hidden="true">MOVE</div>
+  <div class="pad-grid">
+    <button type="button" data-dir="w" aria-label="Walk forward" aria-pressed="false">▲</button>
+    <button type="button" data-dir="a" aria-label="Strafe left" aria-pressed="false">◀</button>
+    <button type="button" data-dir="d" aria-label="Strafe right" aria-pressed="false">▶</button>
+    <button type="button" data-dir="s" aria-label="Walk backward" aria-pressed="false">▼</button>
   </div>
 </div>
 
@@ -1769,10 +1807,77 @@ addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (['w', 'a
 addEventListener('keyup', (e) => walkKeys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => walkKeys.clear());
 const deskVel = V();
+// Touch inputs are independent of physical key presses and XR thumbsticks.
+function createPhoneMovement({pad, host, doc, media, xr, enabled, onStop, override=null}) {
+  const grid=pad.querySelector('.pad-grid'), buttons=Array.from(pad.querySelectorAll('[data-dir]'));
+  const active=new Map(), keys=new Set();
+  let touchSeen=false, available=null;
+  const visible=()=>enabled()&&!xr.isPresenting&&!doc.hidden&&(override==='1'||(override!=='0'&&(media.matches||touchSeen)));
+  function updateKeys(){
+    keys.clear();
+    for(const dirs of active.values())for(const k of dirs)keys.add(k);
+    for(const b of buttons)b.setAttribute('aria-pressed',String(keys.has(b.dataset.dir)));
+  }
+  function release(id){
+    if(!active.delete(id))return;
+    updateKeys();
+    if(grid.hasPointerCapture(id))grid.releasePointerCapture(id);
+  }
+  function clear(){
+    const ids=[...active.keys()];
+    active.clear();updateKeys();
+    for(const id of ids)if(grid.hasPointerCapture(id))grid.releasePointerCapture(id);
+    if(ids.length)onStop();
+  }
+  function sync(){
+    const show=visible();
+    if(show===available)return;
+    available=show;pad.hidden=!show;
+    if(!show)clear();
+  }
+  // One thumb can slide between directions or into a diagonal. Outside the pad is neutral.
+  function directionsAt(x,y){
+    const r=grid.getBoundingClientRect();
+    if(x<r.left||x>r.right||y<r.top||y>r.bottom||!r.width||!r.height)return [];
+    const u=(x-r.left)/r.width,v=(y-r.top)/r.height,out=[];
+    if(v<1/3)out.push('w');else if(v>2/3)out.push('s');
+    if(u<1/3)out.push('a');else if(u>2/3)out.push('d');
+    return out;
+  }
+  function consume(e){e.preventDefault();e.stopPropagation()}
+  grid.addEventListener('pointerdown',e=>{
+    const b=e.target.closest('[data-dir]');
+    if(!available||!b||e.button!==0)return;
+    consume(e);active.set(e.pointerId,[b.dataset.dir]);grid.setPointerCapture(e.pointerId);updateKeys();
+  });
+  grid.addEventListener('pointermove',e=>{
+    if(!active.has(e.pointerId))return;
+    consume(e);active.set(e.pointerId,directionsAt(e.clientX,e.clientY));updateKeys();
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])grid.addEventListener(name,e=>{
+    if(!active.has(e.pointerId))return;
+    consume(e);release(e.pointerId);
+    if(name!=='pointerup'&&!active.size)onStop();
+  });
+  grid.addEventListener('click',e=>e.stopPropagation());
+  grid.addEventListener('contextmenu',consume);
+  host.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch'&&!touchSeen){touchSeen=true;sync()}
+  },{capture:true,passive:true});
+  for(const name of ['blur','pagehide','resize'])host.addEventListener(name,clear);
+  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)clear();sync()});
+  media.addEventListener?.('change',sync);
+  xr.addEventListener('sessionstart',()=>{clear();pad.hidden=true;available=false});
+  xr.addEventListener('sessionend',sync);
+  sync();
+  return {keys,sync,clear};
+}
+// End phone movement input.
 function desktopWalk(dt) {
   if (renderer.xr.isPresenting) return;
-  const f = (walkKeys.has('w') || walkKeys.has('arrowup') ? 1 : 0) - (walkKeys.has('s') || walkKeys.has('arrowdown') ? 1 : 0);
-  const r = (walkKeys.has('d') || walkKeys.has('arrowright') ? 1 : 0) - (walkKeys.has('a') || walkKeys.has('arrowleft') ? 1 : 0);
+  const pressed=k=>walkKeys.has(k)||phoneMovement.keys.has(k);
+  const f = (pressed('w') || pressed('arrowup') ? 1 : 0) - (pressed('s') || pressed('arrowdown') ? 1 : 0);
+  const r = (pressed('d') || pressed('arrowright') ? 1 : 0) - (pressed('a') || pressed('arrowleft') ? 1 : 0);
   const target = V();
   if (f || r) {
     const fwd = V().subVectors(orbit.target, camera.position); fwd.y = 0; fwd.normalize();
@@ -10349,6 +10454,13 @@ if(!intro.active&&new URLSearchParams(location.search).has('flim')){
 }
 
 
+const touchMode=new URLSearchParams(location.search).get('touch');
+const touchMedia=matchMedia('(any-pointer: coarse)');
+const phoneMovement=createPhoneMovement({pad:document.getElementById('phonePad'),host:window,doc:document,media:touchMedia,xr:renderer.xr,enabled:()=>!intro.active,onStop:()=>deskVel.set(0,0,0),override:touchMode});
+// Keep the help out of the way on a phone. It can still be opened from the HUD.
+if(touchMode==='1'||(touchMode!=='0'&&touchMedia.matches)){
+ const hud=document.getElementById('hud');hud.classList.add('min');document.getElementById('hudToggle').textContent='show help';
+}
 renderer.setAnimationLoop(() => {
   try { frame(); } catch (e) { reportError(e); }
   // in the headset the start screen is drawn through the player's camera, whose view only reaches 60 m (the lab and
@@ -10359,6 +10471,7 @@ renderer.setAnimationLoop(() => {
   else renderer.render(v2.winter?v2.realm:scene, camera);
 });
 function frame() {
+  phoneMovement.sync();
   const dt = Math.min(clock.getDelta(), 0.05);
   if (intro.active) { if (eyePending) applyEyeHeight(); updateIntro(dt); return; }
   if(v2.winter){winterFrame(dt);return;}
