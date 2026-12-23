@@ -7894,6 +7894,7 @@ function buildUpstairs() {
   const room = new THREE.PointLight(0xb070ff, 2.5, 12, 1.4); room.position.set(0.5, Y + 3.0, -19.5); g.add(room);
   // the comic, a mic stand, a stool with a pint on it
   const comic = makePerson({ seated: false, shirt: 0x203a6a, legs: 0x1a1a1a, hair: 0x2a1a10, ...(useCast?{longHair:false}:{} ) });
+  poseComic(comic, 0, 0);
   comic.g.position.set(4.75, Y + 0.4, -19.5); comic.g.rotation.y = -Math.PI / 2; g.add(comic.g);
   const mic = new THREE.Group(); mic.position.set(4.45, Y + 0.4, -19.5); g.add(mic);
   pxBox(0.02, 1.45, 0.02, blackM, 0, 0.72, 0, mic); pxBox(0.25, 0.02, 0.25, blackM, 0, 0.01, 0, mic);
@@ -7990,14 +7991,25 @@ function upstairsWalkable(x, z) {
   if (x < -2.15 && z < -21.0) return false;                                      // the little bar
   return true;
 }
+// The microphone is on a stand. Keep upper arms at the sides and speak
+// with small, alternating bent-elbow gestures below shoulder height.
+function poseComic(comic, t, gesture) {
+  for (let i = 0; i < 2; i++) {
+    const arm = comic.arms[i], side = i === 0 ? -1 : 1;
+    const pulse = 0.15 + 0.85 * (0.5 + 0.5 * Math.sin(t * 2.25 + i * Math.PI)) ** 2;
+    const amount = gesture * pulse;
+    arm.sh.rotation.set(-0.06 - 0.17 * amount, 0, side * (0.10 + 0.12 * amount));
+    arm.el.rotation.set(-0.18 - 1.10 * amount, 0, 0);
+    arm.hand.rotation.set(0.08 + 0.08 * amount, side * 0.20 * amount, -side * 0.06);
+  }
+}
 function updateComedy(t, dt) {
   const c = comedy, comic = c.comic; if (!comic) return;
   pxFaceCam(c.bubble.m);
-  // the comic: gestures while talking, steps about a bit
+  // Ease in and out of gestures as the comic talks.
   const talking = c.phase === 'setup' || c.phase === 'punch';
-  comic.arms[1].sh.rotation.x = talking ? -0.9 + Math.sin(t * 3) * 0.35 : -0.2;
-  comic.arms[1].sh.rotation.z = talking ? 0.25 : 0;
-  comic.arms[0].sh.rotation.x = -1.35; comic.arms[0].el.rotation.x = -1.2;        // holding the mic up
+  c.gesture = (c.gesture || 0) + ((talking ? 1 : 0) - (c.gesture || 0)) * (1 - Math.exp(-dt * 5));
+  poseComic(comic, t, c.gesture);
   comic.head.rotation.y = Math.sin(t * 0.6) * 0.35;
   comic.g.position.z = -19.5 + Math.sin(t * 0.25) * 0.25;
   // the crowd: chuckles and big laughs
