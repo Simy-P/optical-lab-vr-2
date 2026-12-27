@@ -25,6 +25,12 @@
   #hud button { margin-top:0; white-space:nowrap; background:none; border:0; color:var(--muted); padding:0; cursor:pointer; font:inherit; text-decoration:underline; }
   #hud.min .more { display:none; }
   #load { position:fixed; inset:0; display:grid; place-items:center; color:var(--muted); font-size:14px; pointer-events:none; }
+  #lesson[hidden],#lessonRotate[hidden]{display:none}
+  #lesson{position:fixed;z-index:34;top:12px;right:12px;width:min(365px,calc(100vw - 24px));box-sizing:border-box;padding:13px;background:rgba(12,25,35,.95);border:1px solid #4bbcae;border-radius:12px;color:#eff9fc;box-shadow:0 5px 24px #0005;font-size:14px;line-height:1.4}
+  #lesson .step{color:#8de3d4;font-size:11px;letter-spacing:.12em;font-weight:700}#lesson h2{font-size:19px;margin:6px 0}#lesson p{margin:6px 0}#lesson .hint{color:#b5c5cc;font-size:12px}#lesson progress{width:100%;height:5px;accent-color:#63deca}#lesson .actions{display:flex;gap:8px;margin-top:8px}
+  #lesson button,#lessonRotate button{min-height:36px;border:1px solid #527785;border-radius:7px;background:#173746;color:#e9f9fa;padding:5px 10px;font:600 12px system-ui;cursor:pointer;touch-action:none}
+  #lessonRotate{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(76px,env(safe-area-inset-bottom));z-index:36;display:flex;gap:6px}#lessonRotate button{min-width:55px;min-height:48px;font-size:19px;background:rgba(13,35,46,.85)}
+  @media(max-width:800px),(any-pointer:coarse){#lesson{top:8px;right:8px;width:min(340px,calc(100vw - 16px));padding:8px 10px;font-size:12px}#lesson h2{font-size:16px;margin:3px 0}#lesson p{margin:3px 0}#lesson .hint{font-size:11px}#lesson button{min-height:30px}}
   /* Thumb-sized controls for touch play. The game canvas remains free for looking and selecting optics. */
   #phonePad[hidden] { display:none; }
   #phonePad {
@@ -59,17 +65,20 @@
 <div id="hud">
   <div class="top"><h1>Optical Lab <i>VR 2</i></h1><button id="hudToggle">hide help</button></div>
   <div class="more">
+    <p><button id="tutorialLaunch">▶ Interactive tutorial</button> · Learn the lab controls.</p>
     <p><b>AFIG console</b> beside the main board controls beam monitoring, FLIM and alignment. <kbd>L</kbd> lights · <kbd>O</kbd> objective · <kbd>J</kbd> Reviewer 2 · <kbd>Shift + J</kbd> inspection · <kbd>H</kbd> hum. Visit 2.17 and walk through the wardrobe. Drag to look around. <kbd>Esc</kbd> returns to Stores.</p>
     <p>You come in to find every optic gone from your setup. Your supervisor wants light in the microscope's rear port, fast, and with as few optical components on the table as possible. Each level they add something new to the table.</p>
     <p>Lenses are labelled on their bases (+ = convex, converging; − = concave, diverging), and the wall panel and laser controller show the starting beam size. <b>★ Free build</b> puts every optic in the tray with a live readout at the port: try +100 then +400 mm, 500 mm apart, for a 4× bigger collimated beam. A floating tag between each pair of lenses shows their spacing along the beam, the best spacing for a collimated output (worked out from the real Gaussian beam: the second lens goes one focal length from the waist the first lens makes. That is f₁+f₂ when the waist lands at f₁, as in a 4× expander, but when contracting with a long first lens inside the laser's Rayleigh range the waist forms short of f₁, so +400 → +100 wants about 485 mm, not 500) and f₁+f₂; it turns green within 2 mm of best. The +100 mm <b>cylindrical lens</b> focuses in one plane only, so the beam becomes an ellipse and then a line at its focus; click the orange knob on top to turn it between horizontal and vertical focusing.</p>
     <p><b>0 · Safety</b> is a laser safety induction: close the door, switch on the warning lamp, pick the right goggles from the rack, find the stray reflection, measure the power, classify the laser, dump the beam and close the shutter. Do anything unsafe (shutter open too early, no or wrong goggles, a hand or your eye in the beam) and everything stops: you're back at the start and the supervisor tells you exactly what you did wrong. Finish to get a certificate. Tick <b>Extreme safety</b> on the main menu and the beam does real damage: look into it and it burns a permanent dark patch into that eye where it hit the retina; put a hand in a beam over 1 W and whatever was in it (fingertip, finger, or the whole hand) comes off and falls on the floor; and wherever a beam ends on something black (a rucksack, a box of old mounts, a mount) it catches fire. Injuries last until you go back to the menu.</p>
     <p>Three stages: <b>1 · Mirrors</b> (steer the beam), <b>2 · Lenses</b> (expand and collimate the beam to fill the new objective's back aperture; lenses and curved mirrors centre themselves on the beam when you let go, and the beam's real width is drawn as it focuses and expands), <b>3 · Alignment</b> (two irises fixed on the microscope axis: the expanded beam must pass through the middle of both, so it arrives on axis and square), and <b>4 · Experiments</b>: adaptive optics. Build a closed-loop AO system from a 37-actuator deformable mirror, a 50:50 beamsplitter and a 15×15 Shack–Hartmann wavefront sensor: expand the beam onto the DM, relay the DM onto the microscope pupil, and send the light returning from the sample (the guide star) back through the DM to the sensor, which must also be conjugate to the DM. The AO controller (back left of the table) shows the spots, the measured wavefront and the actuators, with Flat, Calibrate, Loop and gain buttons, and sets the phase plate's aberration (astigmatism, coma, trefoil, spherical or random) and size. Aberrations also come from tilted lenses and from the sample itself, which gets worse the deeper you focus into the spheroid. What's left uncorrected shapes the image through the real point spread function, worked out from the residual wavefront by Fourier transform (confocal: excitation PSF × pinhole-filtered detection PSF) at 3×3 points across the field, so a DM that isn't conjugate to the pupil corrects the centre but not the edges. The beads sample (zoomed to a 20 µm field) draws every bead with the PSF at its own defocus: focus through astigmatic beads and watch the lines flip, or look for comet tails (coma), three-lobed spots (trefoil) and haloes (spherical). The AO controller shows the PSF too. <b>AO Bench</b> is the same kit with no checklist. <b>Holographic Beamlets</b>: a phase-only SLM (1920×1080 LCOS, 8 µm pixels, 8-bit) splits the beam into an array of beamlets on a white screen. The SLM controller runs Gerchberg–Saxton or weighted GS (on the real beam on the SLM, in the background) and shows the SLM phase, the simulated focal plane and the convergence; pick a pattern (grids, a line, a ring, KCL, random), its spacing, and the blazed grating that moves the pattern off the zero order. Where the beamlets land comes from the traced optics: at a Fourier plane, or an image of it, they're sharp dots; elsewhere each one is smeared by the beam size. Light the SLM within 10° of normal (a splitter in front of it gives 0°), or the zero order grows. <b>SLM Bench</b> is the open version. Both have ⚙ Auto setup. Two labs: the normal lab, and <b>The Floor is Lava</b>, where the volcanology lab next door has sprung a leak. Stay on the stepping stones; the optical table is lava proof.</p>
     <p><b>Quest:</b> <kbd>ENTER VR</kbd>. Point at the wall panel and pull the trigger to choose a game. Either hand grabs with grip or trigger: reach in and pick a part up to lift, tilt and carry it (or pass it to your other hand), and when you let go it drops back onto the table, upright, on the nearest grid spot and snap angle. Point at a part to slide it along the table from a distance. Let go of the trigger to point your index finger and you can press the buttons on the laser controller, the microscope pad and the wall panel by pushing them. While holding a part at a distance: twist your wrist to turn it, <kbd>A</kbd>/<kbd>X</kbd> and <kbd>B</kbd>/<kbd>Y</kbd> turn it one step, the thumbstick slides it (lenses and curved mirrors creep slowly, for fine focusing), and clicking the thumbstick changes the rotation snap (free, 1°, 5°, 15°, 45°; also on the wall panel; 5° to start). Put a part back in the tray to remove it. When the light is in, the monitor shows a live confocal image: grab the focus knobs on the microscope's right side and turn them like real knobs, by twisting your wrist or moving your hand round the rim, or push the thumbstick (big knob coarse, small knob fine), switch between confocal and widefield, set the pinhole and change the sample with the buttons under the monitor, and use the joystick to move the stage. The box beside the laser tunes it from 350 to 1064 nm; UV and IR beams are invisible, so pick up a detector card from the rack next to it and hold it in the beam to see where it goes, or pick up the IR viewer next to the controller and hold it to your eye: UV and near-IR beams show up green through it. Walking: the left stick moves you the way you're looking and the right stick turns (smooth by default). On the wall panel's title screen you can switch to snap turning (45° or 30°), swap the sticks, and set your eye height (1.75 m to start; 1.6, 1.9, or your real height).</p>
-    <p><b>Phone / tablet:</b> Hold the arrows to walk or strafe. Slide across the pad for diagonal movement. Drag empty space to look around and tap or drag equipment to interact.</p>
+    <p><b>Phone / tablet:</b> Hold the arrows to walk or strafe. Slide across the pad for diagonal movement. Drag empty space to look around and tap or drag equipment to interact. Select an optic to reveal the rotate arrows.</p>
     <p><b>Desktop:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys walk you about (useful if the door ever opens somewhere unexpected); click the panel buttons; drag parts; mouse wheel over a part turns it one snap step, 5° to start (<kbd>Shift</kbd> for 1°; change the snap on the wall panel); drag the joystick; drag a focus knob up/down or use the mouse wheel over it to focus; click the buttons under the monitor; the box beside the laser changes its wavelength (350–1064 nm; UV and IR beams are invisible: drag a detector card from the rack into the beam to find them, or press <kbd>V</kbd> to look through the IR viewer); <kbd>[</kbd>/<kbd>]</kbd> nudge the lens or curved mirror under the mouse 1 mm along its axis (<kbd>Shift</kbd> for 5 mm); drag empty space to orbit; <kbd>M</kbd> returns to the main menu.</p>
   </div>
 </div>
 
+<section id="lesson" aria-label="Interactive tutorial" hidden><div class="step" id="lessonCount"></div><progress id="lessonProgress" max="1" value="0"></progress><h2 id="lessonTitle"></h2><p id="lessonTask"></p><p class="hint" id="lessonHint"></p><div class="actions"><button id="lessonExit">Exit tutorial</button><button id="lessonRestart">Restart</button><button id="lessonSafety" hidden>Start safety induction</button></div></section>
+<div id="lessonRotate" role="group" aria-label="Rotate selected optic" hidden><button id="rotateLeft" aria-label="Rotate selected optic left">↶</button><button id="rotateRight" aria-label="Rotate selected optic right">↷</button></div>
 <div id="phonePad" role="group" aria-label="Touch movement controls" hidden>
   <div class="pad-label" aria-hidden="true">MOVE</div>
   <div class="pad-grid">
@@ -1794,7 +1803,7 @@ function walkable(x, z) {
 function walkBy(dx, dz) {
   if (PX.trip) return;                                                  // walking through the HOOPLA! door
   const head = renderer.xr.isPresenting ? camera.getWorldPosition(V()) : camera.position.clone();
-  const tryMove = (ax, az) => walkable(head.x + ax, head.z + az);
+  const tryMove = (ax, az) => tutorial?.active ? headInLab(head.x + ax, head.z + az) : walkable(head.x + ax, head.z + az);
   let mx = dx, mz = dz;
   // (if you're somewhere odd already, don't trap you there)
   if ((v2.winter||walkable(head.x, head.z)) && !tryMove(mx, mz)) { if (tryMove(mx, 0)) mz = 0; else if (tryMove(0, mz)) mx = 0; else return; }
@@ -1977,7 +1986,7 @@ function doorOpenRequested() {
   lastOpenAsk = now; doorClosedSinceOpen = false;
   if (snow.outsideLab) return;                    // you're out in the street: it stays the street
   if (corr.inside) { outside = 'corridor'; return; }   // and out in the corridor, it stays the corridor
-  if (game.safety || game.mode === 'lava') { outside = 'corridor'; return; }
+  if (tutorial?.active || game.safety || game.mode === 'lava') { outside = 'corridor'; return; }
   if (quick) {
     outside = 'abyss';
     if (!dorisUnlocked) { dorisUnlocked = true; try { localStorage.setItem('opticalLabDoris', '1'); } catch {} }
@@ -2469,6 +2478,7 @@ function wearGoggles(G) {
 const gogglesBlock = (nm) => !!wornGoggles && wornGoggles.ranges.some(([a, b]) => nm >= a && nm <= b);
 const laser = buildLaser();
 function toggleShutter() {
+  if(tutorial?.active&&!laserState.shutter&&!tutorialCanOpen()){tutorial.notice='Shutter locked until the safety checks are complete.';return;}
   if (!laserState.shutter && interlockBlocks()) { tone(140, 0.2); say("Interlock: the lid's open, so the shutter stays shut. Close the lid first."); return; }
   setShutter(!laserState.shutter);
   tone(laserState.shutter ? 880 : 440, 0.07);
@@ -3348,6 +3358,7 @@ function knobTurn(st) {
   d = H.acc; H.acc = 0; return d;
 }
 function turnFocus(kind, rad, st) {
+  if(tutorial?.active&&tutorial.step==='focus')tutorial.focusTravel+=Math.abs(rad);
   for (const k of [...microscope.userData.knobs.coarse, ...microscope.userData.knobs.fine]) {
     if (microscope.userData.knobs[kind].includes(k)) k.rotation.x += rad;
   }
@@ -3619,7 +3630,9 @@ const TIERS = [
 function buttonsFor(state) {
   const last = game.level === LEVELS.length - 1;
   const TURN_LABEL = { smooth: 'Turn: smooth', snap45: 'Turn: snap 45°', snap30: 'Turn: snap 30°' };
+  if (state === 'tutorial') return [{id:'tutorial:restart',label:'Restart tutorial',x:40,y:BTN_Y,w:340,h:70},{id:'tutorial:exit',label:'Main menu',x:398,y:BTN_Y,w:260,h:70},...(tutorial?.done?[{id:'tutorial:safety',label:'Safety induction',x:676,y:BTN_Y,w:308,h:70,hot:true}]:[])];
   if (state === 'title') return [
+    {id:'tutorial:start',title:'Tutorial',sub:'',x:40,y:225,w:590,h:67,tutorial:true},
     { id: 'vr:turn', label: 'TURN\n' + (TURN_LABEL[vrPrefs.turn] || 'Turn: smooth').slice(6), x: 590, y: 30, w: 132, h: 62, small: true },
     { id: 'vr:sticks', label: 'MOVE\n' + (vrPrefs.moveHand === 'left' ? 'left stick' : 'right stick'), x: 730, y: 30, w: 132, h: 62, small: true },
     { id: 'vr:eye', label: 'EYE HEIGHT\n' + (vrPrefs.eye ? vrPrefs.eye.toFixed(2) + ' m' : 'real'), x: 870, y: 30, w: 132, h: 62, small: true },
@@ -3648,6 +3661,7 @@ function buttonsFor(state) {
 const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 let panelSig = '';
 function drawPanel() {
+  if (game.state === 'tutorial' && tutorial?.active) { drawTutorialBoard(); return; }
   const L = LEVELS[game.level], n = componentsUsed(), lit = microscope.userData.lit;
   const t = game.state === 'playing' ? performance.now() - game.start : game.time;
   const P = game.port, portStr = P ? `${P.Dh.toFixed(1)}|${P.Dv.toFixed(1)}|${P.div.toFixed(1)}|${P.ok}` : '-';
@@ -3681,9 +3695,10 @@ function drawPanel() {
     g.fillStyle = '#8b96a3'; g.font = '600 18px system-ui, sans-serif'; g.fillText('VR CONTROLS', 590, 22);
     g.fillStyle = '#b6c0cb'; g.font = '28px system-ui, sans-serif';
     wrapText(g, 'Someone has stripped every optic off your setup. Get the laser into the microscope fast, with as few components as possible.', 40, 150, PW - 80, 36);
-    g.fillStyle = '#8b96a3'; g.font = '600 24px system-ui, sans-serif'; g.fillText('CHOOSE A STAGE TO START', 40, 284);
+    g.fillStyle = '#8b96a3'; g.font = '600 24px system-ui, sans-serif'; /* tutorial occupies this row */
     g.fillText('LAB', 40, PH - 130);
     for (const b of buttonsFor('title')) {
+      if (b.tutorial) {g.fillStyle=game.hover===b.id?'#38b7a7':'#176a69';g.beginPath();g.roundRect(b.x,b.y,b.w,b.h,12);g.fill();g.fillStyle='#f4ffff';g.font='bold 31px system-ui';g.fillText('▶  Interactive tutorial',b.x+16,b.y+43);g.fillStyle='#b8f4ec';g.font='19px system-ui';g.textAlign='right';g.fillText('Learn the controls',b.x+b.w-14,b.y+43);g.textAlign='left';continue;}
       if (b.tick) {
         const on = extreme.on;
         g.fillStyle = game.hover === b.id ? '#ff3b2f' : on ? '#8a1208' : '#2b3340'; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 12); g.fill();
@@ -3857,6 +3872,8 @@ function buttonAt(uv) {
 }
 function pressButton(id) {
   tone(880, 0.06);
+  if(id==='tutorial:start'){startTutorial();return;}
+  if(tutorial?.active){if(id==='tutorial:restart')startTutorial();else if(id==='tutorial:safety'&&tutorial.done){exitTutorial();setTier('safety');loadLevel(0);}else if(['tutorial:exit','menu','home'].includes(id))exitTutorial();return;}
   if(id.startsWith("align:")) { loadLevel(Number(id.slice(6)));return; } if(id.startsWith("trim:")) { trimBench(id);return; }
   if (id === 'start') startLevel();
   if (id === 'shutter') { toggleShutter(); return; }
@@ -3904,6 +3921,7 @@ function showExperiments() {
   say('Experiments. Adaptive optics or holographic beam shaping: the guided ones walk you through it, the benches are yours to break.');
 }
 function showTitle() {
+  if (tutorial?.active) stopTutorial();
   clearTable(); resetEnclosure(false);
   game.state = 'title'; panelSig = ''; aoGroup.visible = false; game.ao = null; beamlets.visible = false; extremeHeal();
   say('Ah, you\'re in. Pick a stage on the board behind the table: mirrors first, then lenses.');
@@ -6768,6 +6786,7 @@ function beginGrab(st, how) {
     st.held.cardPos = obj.getWorldPosition(V()).sub(gripPos(st)).applyQuaternion(gq);
     st.held.cardQuat = gq.multiply(obj.getWorldQuaternion(new THREE.Quaternion()));
   }
+  if(tutorial?.active&&obj===tutorial.part)tutorial.grabbed=true;
   pulse(st, 0.4, 40);
 }
 // selectExited → EndPlacement (snap on release)
@@ -6776,6 +6795,7 @@ function endGrab(st, how) {
   if (st.held.joy) { st.held = null; joystick.userData.tilt.set(0, 0); return; }
   if (st.held.knob) { st.held = null; return; }
   const m = st.held.obj, wasHand = st.held.mode === 'direct';
+  if(tutorial?.active&&m===tutorial.part)tutorial.released=true;
   st.held = null;
   if (m.userData.free) {                                 // set it down upright, or it goes back to the rack
     const p = m.position, yaw = new THREE.Euler().setFromQuaternion(m.quaternion, 'YXZ').y;
@@ -7455,7 +7475,7 @@ function updateIntro(dt) {
   if (u >= 1) {
     intro.active = false; labFade.material.opacity = 1; labFade.visible = true;
     if (!xr) document.getElementById('hud').style.display = '';
-    musicBtn.style.display = 'none'; reviewBtn.remove(); if(reviewQueued) launchReview();
+    musicBtn.style.display = 'none'; reviewBtn.remove(); if(reviewQueued) launchReview(); else if(tutorialRequested) startTutorial();
   }
 }
 function updateLabFade(dt) {
@@ -10473,6 +10493,158 @@ const phoneMovement=createPhoneMovement({pad:document.getElementById('phonePad')
 if(touchMode==='1'||(touchMode!=='0'&&touchMedia.matches)){
  const hud=document.getElementById('hud');hud.classList.add('min');document.getElementById('hudToggle').textContent='show help';
 }
+
+ // Interactive control training, separate from assessed safety and scored levels.
+ var tutorial = {active:false, done:false};
+ const tutorialRequested = new URLSearchParams(location.search).get('tutorial') === '1';
+ const lessonEl=document.getElementById('lesson'), lessonRotate=document.getElementById('lessonRotate');
+ const lessonCardCanvas=document.createElement('canvas');lessonCardCanvas.width=1024;lessonCardCanvas.height=340;
+ const lessonCardTex=new THREE.CanvasTexture(lessonCardCanvas);lessonCardTex.colorSpace=THREE.SRGBColorSpace;
+ const lessonCard=new THREE.Mesh(new THREE.PlaneGeometry(.99,.329),new THREE.MeshBasicMaterial({map:lessonCardTex,depthTest:false,depthWrite:false,toneMapped:false}));
+ lessonCard.position.set(0,.44,-1.45);lessonCard.renderOrder=1002;lessonCard.visible=false;camera.add(lessonCard);
+ const markCanvas=document.createElement('canvas');markCanvas.width=256;markCanvas.height=256;
+ {const g=markCanvas.getContext('2d');g.strokeStyle='#54e9d0';g.lineWidth=12;g.beginPath();g.arc(128,95,64,0,Math.PI*2);g.stroke();g.fillStyle='#54e9d0';g.beginPath();g.moveTo(100,167);g.lineTo(156,167);g.lineTo(128,221);g.fill();g.fillStyle='#e7fffa';g.font='bold 45px system-ui';g.textAlign='center';g.fillText('!',128,111);}
+ const markTex=new THREE.CanvasTexture(markCanvas);markTex.colorSpace=THREE.SRGBColorSpace;
+ const lessonMarker=new THREE.Sprite(new THREE.SpriteMaterial({map:markTex,depthTest:false,depthWrite:false,transparent:true,toneMapped:false}));lessonMarker.scale.set(.28,.28,.28);lessonMarker.renderOrder=995;lessonMarker.visible=false;scene.add(lessonMarker);
+ const lessonSpot=V(-.28,SNAP.tableHeightOffset,-.38);
+ const lessonRing=new THREE.Mesh(new THREE.RingGeometry(.135,.15,40),new THREE.MeshBasicMaterial({color:0x54e9d0,side:THREE.DoubleSide,transparent:true,opacity:.85,depthWrite:false,toneMapped:false}));lessonRing.rotation.x=-Math.PI/2;lessonRing.position.copy(lessonSpot).setY(.006);lessonRing.visible=false;table.add(lessonRing);
+ const lessonIDs=['move','open','close','grab','rotate','place','lamp','wavelength','goggles','shutterOpen','shutterClose','lampOff','gogglesOff','widefield','focus','stage','done'];
+ function tutorialHead(){return renderer.xr.isPresenting?camera.getWorldPosition(V()):camera.position.clone();}
+ function tutorialPlatform(){return renderer.xr.isPresenting?'vr':touchMode==='1'||(touchMode!=='0'&&!document.getElementById('phonePad').hidden)?'touch':'desktop';}
+ function tutorialContent(){
+   const platform=tutorialPlatform(),vr=platform==='vr',touch=platform==='touch';
+   const select=vr?'Point and pull the trigger, or press with your index finger.':touch?'Tap the highlighted control.':'Click the highlighted control.';
+   const moveHand=vrPrefs.moveHand==='right'?'right':'left',turnHand=moveHand==='right'?'left':'right';
+   const nm=laserState.nm, wavelengthBand=nm>=600&&nm<=700?'RED (600–700 nm)':nm>=515&&nm<=545?'GREEN (515–545 nm)':nm>=350&&nm<=400?'UV (190–400 nm)':nm>=800&&nm<=1100?'IR (800–1100 nm)':'a labelled pair covering '+nm+' nm';
+   const map={
+     move:['Move around','Walk a short distance inside the lab.',vr?'Walk physically within your clear play area, or use the '+moveHand+' thumbstick to move. The '+turnHand+' stick turns.':touch?'Hold the movement arrows; drag empty space to look around.':'WASD or arrow keys walk; drag empty space to look around.',null],
+     open:['Open the lab door','Turn toward the EXIT door behind the bench and open it.',select+' Stay in the lab.',doorPanel],
+     close:['Close the lab door','Select the open door again to close it.',select+' Keep the door shut during laser use.',doorPanel],
+     grab:['Pick up an optic','Pick up the highlighted practice mirror on the front of the table.',vr?'Reach in and hold grip or trigger to lift it, or aim and hold to slide it.':touch?'Touch and drag the mirror.':'Click and hold the mirror to drag it.',tutorial.part],
+     rotate:['Rotate the mirror','Turn the same mirror by at least one rotation step.',vr?'If holding it directly, twist your wrist. If holding from a distance, press A/X or B/Y.':touch?'Release it if needed, then tap the ↶ or ↷ button at lower right.':'Scroll over the mirror, or press Q / E while it is selected.',tutorial.part],
+     place:['Place the optic','Move the mirror into the teal ring and release it.',vr?'Carry or slide it onto the ring. Release grip or trigger to snap upright. In normal play, return optics to the parts tray to remove them.':touch?'Drag to the ring and lift your finger.':'Drag to the ring and release the mouse button.','ring'],
+     lamp:['Switch on laser warning light','Find the WARNING LAMP switch beside the closed door and turn it on.',select+' Check that LASER IN USE lights up in red.',lampSwitch],
+     wavelength:['Use the laser controller','Change the laser wavelength using the controller beside the laser. Keep it between 600 and 700 nm.',select+' Try +5 nm. The shutter stays closed.',laserPanel],
+     goggles:['Select laser safety goggles','The laser is set to '+nm+' nm. Wear the '+wavelengthBand+' pair from the wall rack.',select+' In a real lab verify the wavelength, optical density and approved protection for the laser.',wornGoggles===GOGGLES[2]?null:GOGGLES[2].group],
+     shutterOpen:['Open the laser shutter','With the door closed, warning lamp on and correct goggles worn, press the red shutter button on top of the laser.',select+' A fixed beam dump terminates the simulated beam. Stay out of its path.',laser.userData.shutterBtn],
+     shutterClose:['Close the laser shutter','Press the shutter button again. Red means closed; green means open.',select+' Always close the shutter before adjusting optics.',laser.userData.shutterBtn],
+     lampOff:['Switch off the warning lamp','The shutter is closed. Switch off the LASER IN USE warning lamp beside the door.',select+' Check that the red sign goes dark.',lampSwitch],
+     gogglesOff:['Return the goggles','With the shutter closed, select the RED goggles label on the eyewear rack again to return them.',select+' The view returns to its normal colour.',goggleRack],
+     widefield:['Use the microscope','Select Widefield on the microscope control panel below its monitor.',select+' Widefield uses its own illumination. Confocal needs an aligned laser.',microscope.userData.pad],
+     focus:['Focus the microscope','Adjust a focus knob and watch the widefield image change.',vr?'Hold a side focus knob with grip/trigger; twist your wrist or move your hand up/down.':touch?'Touch and drag a side focus knob up/down.':'Drag a side focus knob up/down or scroll over it.',microscope.userData.knobs.coarse[0]],
+     stage:['Move the specimen','Move the microscope stage with the little joystick beside its monitor.',vr?'Grab and tilt the joystick, or move your thumbstick while holding it.':touch?'Touch and drag the joystick sideways.':'Click and drag the joystick sideways.',joystick],
+     done:['Tutorial complete','You can now use the lab controls. Start the separate laser safety induction before attempting beam alignment.','The wall board lets you replay the tutorial, return to the menu, or start the safety induction.',panel]
+   };
+   if(tutorial.step==='shutterOpen'){
+   if(labDoor.target!==0||Math.abs(hinge.rotation.y)>=.08)map.shutterOpen=['Close the lab door first','The training shutter is locked until the door is shut.',select,doorPanel];
+   else if(!labLamp.userData.on)map.shutterOpen=['Switch on the warning lamp','The training shutter is locked until the warning lamp is on.',select,lampSwitch];
+   else if(nm<600||nm>700)map.shutterOpen=['Return to the red wavelength','Use the controller to set 600–700 nm.',select,laserPanel];
+   else if(!gogglesBlock(nm))map.shutterOpen=['Wear the correct goggles','Choose the RED 600–700 nm goggles from the rack.',select,GOGGLES[2].group];
+   }
+   if(tutorial.step==='focus'&&scopeState.mode!==1)map.focus=['Return to Widefield','Select Widefield below the microscope monitor to see the image while focusing.',select,microscope.userData.pad];
+   const [title,task,hint,target]=map[tutorial.step]||map.move;return {title,task,hint,target};
+ }
+ function tutorialCanOpen(){return (tutorial.step==='shutterOpen'||tutorial.step==='shutterClose')&&labDoor.target===0&&Math.abs(hinge.rotation.y)<.08&&labLamp.userData.on&&gogglesBlock(laserState.nm)&&laserState.nm>=600&&laserState.nm<=700&&!!tutorial.dump?.parent;}
+ function startTutorial(){
+   if(intro.active||v2.winter||failing||!headInLab(tutorialHead().x,tutorialHead().z))return;
+   if(tutorial.active)stopTutorial();
+   // Use the sandbox bench without entering its timed/scoring state.
+   settling.clear();setMode('normal');setTier('sandbox');loadLevel(0);game.state='tutorial';game.safety=null;
+   setShutter(false);setWavelength(633);setLabLamp(false);
+   labDoor.target=hinge.rotation.y=0;outside='corridor';doorClosedSinceOpen=false;corr.inside=false;
+   if(wornGoggles)wearGoggles(wornGoggles);
+   scopeState.mode=0;scopeState.x=scopeState.y=0;scopeState.dirty=true;setFocus(SAMPLES[scopeState.sample].z);
+   const part=spawn('mirror',V(.46,SNAP.tableHeightOffset,-.38),0);
+   tutorial={active:true,done:false,step:'move',index:0,part,head:tutorialHead(),startYaw:part.rotation.y,grabbed:false,released:false,focusTravel:0,notice:'',sig:'',boardSig:'',stageStart:V(),previous:false,delay:0};
+   // The demo dump is bolted in place: collides with beam but is excluded from movable parts.
+   const dump=spawn('beamDump',V(.80,SNAP.tableHeightOffset,0),Math.PI/2);components.splice(components.indexOf(dump),1);tutorial.dump=dump;
+   document.getElementById('hud').style.display='none'; panelSig='';say('Welcome to the controls tutorial. Follow the numbered prompts. The training laser is shuttered until you complete the safety checks.');
+   refreshTutorial();
+ }
+ function stopTutorial(){
+   if(!tutorial?.active)return;
+   tutorial.active=false;
+   setShutter(false);setLabLamp(false);labDoor.target=0;
+   if(wornGoggles)wearGoggles(wornGoggles);
+   if(tutorial.dump)removeComponent(tutorial.dump);
+   if(tutorial.part){settling.delete(tutorial.part);}
+   for(const p of pointers)p.held=null;
+   joystick.userData.tilt.set(0,0);orbit.enabled=!renderer.xr.isPresenting;
+   scopeState.mode=0;scopeState.dirty=true;
+   lessonEl.hidden=true;lessonCard.visible=false;lessonMarker.visible=false;lessonRing.visible=false;
+   document.getElementById('hud').style.display=renderer.xr.isPresenting?'none':'';
+   setTier('mirrors');game.level=0;panelSig='';
+ }
+ function exitTutorial(){if(!tutorial.active)return;stopTutorial();showTitle();}
+ function nextTutorial(){
+   if(tutorial.done)return;
+   if(tutorial.step==='place'){removeComponent(tutorial.part);tutorial.part=null;}
+   tutorial.index++;tutorial.step=lessonIDs[tutorial.index];tutorial.notice='';tutorial.delay=.22;
+   if(tutorial.step==='focus')tutorial.focusTravel=0;
+   if(tutorial.step==='stage')tutorial.stageStart.set(scopeState.x,scopeState.y,0);
+   if(tutorial.step==='done'){tutorial.done=true;setShutter(false);setLabLamp(false);try{localStorage.setItem('opticalLabTutorialDone','1')}catch{}}
+   tutorial.sig='';tutorial.boardSig='';tone(720,.07);pointers.forEach(p=>pulse(p,.18,30));refreshTutorial();
+ }
+ function updateTutorial(dt){
+   if(!tutorial.active)return;
+   if(laserState.shutter&&!tutorialCanOpen()){setShutter(false);tutorial.notice='Shutter closed: restore the door, lamp and correct goggles before opening it.';if(tutorial.step==='shutterClose'){tutorial.index=lessonIDs.indexOf('shutterOpen');tutorial.step='shutterOpen';}}
+   if(tutorial.part&&!tutorial.part.parent){tutorial.part=spawn('mirror',V(.46,SNAP.tableHeightOffset,-.38),0);tutorial.startYaw=0;tutorial.grabbed=tutorial.released=false;tutorial.index=lessonIDs.indexOf('grab');tutorial.step='grab';tutorial.notice='The mirror went into the tray. Try again.';}
+   const T=tutorial, m=T.part, held=pointers.some(p=>p.held?.obj===m&&m), safeDoor=labDoor.target===0&&Math.abs(hinge.rotation.y)<.08;
+   const yaw=m?new THREE.Euler().setFromQuaternion(m.quaternion,'YXZ').y:0, turn=Math.abs(Math.atan2(Math.sin(yaw-T.startYaw),Math.cos(yaw-T.startYaw)));
+   const goodPlace=m&&T.released&&!held&&!settling.has(m)&&Math.hypot(m.position.x-lessonSpot.x,m.position.z-lessonSpot.z)<.15&&Math.abs(m.position.y-SNAP.tableHeightOffset)<.03;
+   const h=tutorialHead(), inside=headInLab(h.x,h.z);if(!inside){T.notice='Stay inside the lab for training. Return through the door.';refreshTutorial();return;}
+   T.delay=Math.max(0,(T.delay||0)-dt);
+   const condition={
+     move:Math.hypot(h.x-T.head.x,h.z-T.head.z)>.42,open:labDoor.target!==0&&Math.abs(hinge.rotation.y)>1.1,close:safeDoor,
+     grab:T.grabbed,rotate:T.grabbed&&turn>Math.max(.009,Math.min(.07,stepDeg()*DEG*.6)),place:goodPlace,
+     lamp:labLamp.userData.on,wavelength:laserState.nm!==633&&laserState.nm>=600&&laserState.nm<=700,
+     goggles:gogglesBlock(laserState.nm)&&laserState.nm>=600&&laserState.nm<=700,
+     shutterOpen:laserState.shutter,shutterClose:!laserState.shutter,
+     lampOff:!labLamp.userData.on&&!laserState.shutter,gogglesOff:!wornGoggles&&!laserState.shutter,
+     widefield:scopeState.mode===1,focus:T.focusTravel>.10&&scopeState.mode===1,stage:Math.hypot(scopeState.x-T.stageStart.x,scopeState.y-T.stageStart.y)>1,done:false
+   }[T.step];
+   if(condition&&!T.delay)nextTutorial();else refreshTutorial();
+ }
+ function refreshTutorial(){
+   const T=tutorial,C=tutorialContent(),xr=renderer.xr.isPresenting;
+   lessonEl.hidden=xr;lessonCard.visible=xr;lessonRing.visible=T.step==='place';
+   if(C.target==='ring'){lessonMarker.position.copy(lessonSpot).add(TABLE_PLANE).add(V(0,.17,0));lessonMarker.visible=true;}
+   else if(C.target&&C.target.parent){C.target.getWorldPosition(lessonMarker.position);lessonMarker.position.y+=T.step==='grab'||T.step==='rotate'?.16:.19;lessonMarker.visible=true;}
+   else lessonMarker.visible=false;
+   const subtitle=T.done?'COMPLETE':'LESSON '+(T.index+1)+' / '+(lessonIDs.length-1);
+   const signature=[subtitle,C.title,C.task,C.hint,T.notice,xr].join('|');if(signature===T.sig)return;T.sig=signature;
+   document.getElementById('lessonCount').textContent=subtitle;document.getElementById('lessonProgress').max=lessonIDs.length-1;document.getElementById('lessonProgress').value=T.index;
+   document.getElementById('lessonTitle').textContent=C.title;document.getElementById('lessonTask').textContent=C.task;document.getElementById('lessonHint').textContent=T.notice||C.hint;document.getElementById('lessonSafety').hidden=!T.done;
+   const g=lessonCardCanvas.getContext('2d');g.fillStyle='#101e29';g.fillRect(0,0,1024,340);g.fillStyle='#58d7c5';g.fillRect(0,0,1024,7);
+   g.font='bold 24px system-ui';g.fillText(subtitle,24,38);g.fillStyle='#2d505b';g.fillRect(24,51,976,5);g.fillStyle='#58d7c5';g.fillRect(24,51,976*T.index/(lessonIDs.length-1),5);
+   g.fillStyle='#f0f8fa';g.font='bold 36px system-ui';g.fillText(C.title,24,102);
+   g.font='29px system-ui';wrapText(g,C.task,24,144,976,35);
+   g.fillStyle='#b2d4d7';g.font='25px system-ui';wrapText(g,T.notice||C.hint,24,234,976,30);
+   g.fillStyle='#79d7cc';g.font='19px system-ui';g.fillText('Wall board: restart / exit tutorial',24,326);lessonCardTex.needsUpdate=true;
+ }
+ function drawTutorialBoard(){
+   const T=tutorial,C=tutorialContent(),sig=[T.sig,game.hover].join('|');if(T.boardSig===sig)return;T.boardSig=sig;
+   const g=pctx;g.fillStyle='#101e29';g.fillRect(0,0,PW,PH);g.fillStyle='#4bdcc9';g.fillRect(0,0,PW,8);g.font='bold 29px system-ui';g.fillText(T.done?'CONTROLS TUTORIAL COMPLETE':'CONTROLS TUTORIAL  ·  '+(T.index+1)+' / '+(lessonIDs.length-1),40,62);
+   g.fillStyle='#223d46';g.fillRect(40,90,PW-80,9);g.fillStyle='#4bdcc9';g.fillRect(40,90,(PW-80)*T.index/(lessonIDs.length-1),9);
+   g.fillStyle='#eef7f9';g.font='bold 54px system-ui';g.fillText(C.title,40,177);g.font='32px system-ui';wrapText(g,C.task,40,245,PW-80,42);g.fillStyle='#b9d4d8';g.font='29px system-ui';wrapText(g,T.notice||C.hint,40,412,PW-80,39);
+   g.fillStyle='#83d7c9';g.font='24px system-ui';g.fillText('Follow the teal marker to the relevant equipment.',40,600);
+   for(const b of buttonsFor('tutorial')){g.fillStyle=game.hover===b.id?'#397d7c':b.hot?'#176a69':'#263b48';g.beginPath();g.roundRect(b.x,b.y,b.w,b.h,12);g.fill();g.fillStyle='#effaff';g.font='bold 25px system-ui';g.textAlign='center';g.fillText(b.label,b.x+b.w/2,b.y+44);g.textAlign='left';}panelTex.needsUpdate=true;
+ }
+ document.getElementById('tutorialLaunch').onclick=()=>startTutorial();
+ document.getElementById('lessonExit').onclick=exitTutorial;
+ document.getElementById('lessonRestart').onclick=startTutorial;
+ document.getElementById('lessonSafety').onclick=()=>pressButton('tutorial:safety');
+ // Touch players have no mouse wheel or keyboard; rotate the actual last-selected optic.
+ function touchOptic(){const o=mouse.held?.obj||mouse.last;return o&&components.includes(o)&&o.parent?o:null;}
+ for(const [id,sign] of [['rotateLeft',-1],['rotateRight',1]]){
+   const b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const o=touchOptic();if(o){rotateBy(o,sign*stepDeg());snapYaw(o);tone(820,.04);}});
+   for(const ev of ['pointerup','pointercancel','click'])b.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();});
+ }
+ function syncTutorialTouch(){lessonRotate.hidden=renderer.xr.isPresenting||intro.active||document.getElementById('phonePad').hidden||!touchOptic();}
+ renderer.xr.addEventListener('sessionstart',()=>{if(tutorial.active){tutorial.sig='';tutorial.head=tutorialHead();refreshTutorial();}});
+ renderer.xr.addEventListener('sessionend',()=>{if(tutorial.active){tutorial.sig='';tutorial.head=tutorialHead();document.getElementById('hud').style.display='none';refreshTutorial();}});
+ if(!intro.active&&tutorialRequested)startTutorial();
+
 renderer.setAnimationLoop(() => {
   try { frame(); } catch (e) { reportError(e); }
   // in the headset the start screen is drawn through the player's camera, whose view only reaches 60 m (the lab and
@@ -10483,7 +10655,7 @@ renderer.setAnimationLoop(() => {
   else renderer.render(v2.winter?v2.realm:scene, camera);
 });
 function frame() {
-  phoneMovement.sync();
+  phoneMovement.sync();syncTutorialTouch();
   const dt = Math.min(clock.getDelta(), 0.05);
   if (intro.active) { if (eyePending) applyEyeHeight(); updateIntro(dt); return; }
   if(v2.winter){winterFrame(dt);return;}
@@ -10507,6 +10679,7 @@ function frame() {
   if (xmas.on) updateXmas(clock.elapsedTime, dt);
   updatePubExtras(clock.elapsedTime, dt, renderer.xr.isPresenting ? camera.getWorldPosition(V()) : camera.position); updateNotebook();
   updateCorridor(clock.elapsedTime, dt, renderer.xr.isPresenting ? camera.getWorldPosition(V()) : camera.position);
+  if(tutorial?.active)updateTutorial(dt);
   traceBeam();
   game.hover = pointers.find((p) => p.hoverButton)?.hoverButton ?? null;
   padHover = pointers.find((p) => p.hoverPad)?.hoverPad ?? null;
