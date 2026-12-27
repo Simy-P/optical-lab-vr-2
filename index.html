@@ -25,7 +25,15 @@
   #hud button { margin-top:0; white-space:nowrap; background:none; border:0; color:var(--muted); padding:0; cursor:pointer; font:inherit; text-decoration:underline; }
   #hud.min .more { display:none; }
   #load { position:fixed; inset:0; display:grid; place-items:center; color:var(--muted); font-size:14px; pointer-events:none; }
-  #lesson[hidden],#lessonRotate[hidden]{display:none}
+  #lesson[hidden],#lessonRotate[hidden],#lessonHeading[hidden]{display:none}
+  #lessonHeading{position:fixed;z-index:33;pointer-events:none;user-select:none;width:clamp(112px,18vw,206px);height:auto;top:50%;transform:translateY(-50%);filter:drop-shadow(0 3px 8px #0009)}
+  #lessonHeading[data-direction="left"]{left:max(9px,env(safe-area-inset-left))}
+  #lessonHeading[data-direction="right"]{right:max(9px,env(safe-area-inset-right))}
+  #lessonHeading[data-direction="up"],#lessonHeading[data-direction="down"]{left:50%;transform:translate(-50%,-50%)}
+  #lessonHeading[data-direction="up"]{top:29%}
+  #lessonHeading[data-direction="down"]{top:75%}
+  @media(max-width:800px),(any-pointer:coarse){#lessonHeading[data-direction="up"]{top:41%}#lessonHeading[data-direction="down"]{top:69%}}
+  @media(max-height:500px){#lessonHeading{top:58%;width:clamp(100px,16vw,150px)}#lessonHeading[data-direction="up"]{top:55%}#lessonHeading[data-direction="down"]{top:76%}}
   #lesson{position:fixed;z-index:34;top:12px;right:12px;width:min(365px,calc(100vw - 24px));box-sizing:border-box;padding:13px;background:rgba(12,25,35,.95);border:1px solid #4bbcae;border-radius:12px;color:#eff9fc;box-shadow:0 5px 24px #0005;font-size:14px;line-height:1.4}
   #lesson .step{color:#8de3d4;font-size:11px;letter-spacing:.12em;font-weight:700}#lesson h2{font-size:19px;margin:6px 0}#lesson p{margin:6px 0}#lesson .hint{color:#b5c5cc;font-size:12px}#lesson progress{width:100%;height:5px;accent-color:#63deca}#lesson .actions{display:flex;gap:8px;margin-top:8px}
   #lesson button,#lessonRotate button{min-height:36px;border:1px solid #527785;border-radius:7px;background:#173746;color:#e9f9fa;padding:5px 10px;font:600 12px system-ui;cursor:pointer;touch-action:none}
@@ -10502,6 +10510,63 @@ if(touchMode==='1'||(touchMode!=='0'&&touchMedia.matches)){
  const lessonCardTex=new THREE.CanvasTexture(lessonCardCanvas);lessonCardTex.colorSpace=THREE.SRGBColorSpace;
  const lessonCard=new THREE.Mesh(new THREE.PlaneGeometry(.99,.329),new THREE.MeshBasicMaterial({map:lessonCardTex,depthTest:false,depthWrite:false,toneMapped:false}));
  lessonCard.position.set(0,.44,-1.45);lessonCard.renderOrder=1002;lessonCard.visible=false;camera.add(lessonCard);
+ // A head-relative turn prompt complements the existing world-space teal equipment marker.
+ const headingCanvas=document.createElement('canvas');headingCanvas.width=480;headingCanvas.height=220;
+ headingCanvas.id='lessonHeading';headingCanvas.hidden=true;headingCanvas.setAttribute('aria-hidden','true');document.body.appendChild(headingCanvas);
+ const headingTexture=new THREE.CanvasTexture(headingCanvas);headingTexture.colorSpace=THREE.SRGBColorSpace;
+ const headingMesh=new THREE.Mesh(new THREE.PlaneGeometry(.49,.225),new THREE.MeshBasicMaterial({map:headingTexture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
+ headingMesh.renderOrder=1003;headingMesh.visible=false;camera.add(headingMesh);
+ const headingState={target:null,direction:null,glyph:'',behind:false};
+ const headingVector=V(),headingEye=V(),headingQuat=new THREE.Quaternion();
+ // Camera-space bearing: negative Z is forward. If the target is behind the player,
+ // prefer turning left/right, not a projection that could mistakenly point the opposite way.
+ // The two thresholds provide hysteresis so the prompt does not flash at the view boundary.
+ function tutorialHeading(x,y,z,tanX,tanY,previous=null){
+   if(![x,y,z,tanX,tanY].every(Number.isFinite)||tanX<=0||tanY<=0||Math.hypot(x,y,z)<.035)return {direction:null,behind:false};
+   const horizontal=Math.hypot(x,z),yaw=Math.atan2(x,-z),old=previous?.direction;
+   if(Math.abs(y)>2.5*Math.max(.001,horizontal))return {direction:y>0?'up':'down',behind:false};
+   if(z>=0){
+     const directlyBehind=Math.abs(yaw)>172*Math.PI/180;
+     const direction=directlyBehind&&(old==='left'||old==='right')?old:x<-.0005?'left':'right';
+     return {direction,behind:Math.abs(yaw)>100*Math.PI/180};
+   }
+   const u=x/(-z*tanX),v=y/(-z*tanY),U=Math.abs(u),A=Math.abs(v),limit=old ? .70:.86;
+   if(Math.max(U,A)<=limit)return {direction:null,behind:false};
+   const wasHorizontal=old==='left'||old==='right',wasVertical=old==='up'||old==='down';
+   const horizontally=(wasHorizontal&&U>=limit&&U>=A*.85)?true:(wasVertical&&A>=limit&&A>=U*.85)?false:U>=A;
+   return {direction:horizontally?(u<0?'left':'right'):(v>0?'up':'down'),behind:false};
+ }
+ function hideTutorialHeading(){
+   headingCanvas.hidden=true;headingMesh.visible=false;headingState.target=null;headingState.direction=null;headingState.behind=false;
+ }
+ function drawTutorialHeading(direction,behind){
+   const key=direction+'|'+behind;if(key===headingState.glyph)return;headingState.glyph=key;
+   const g=headingCanvas.getContext('2d');g.clearRect(0,0,480,220);
+   g.fillStyle='rgba(9,15,21,.91)';g.beginPath();g.roundRect(5,5,470,210,27);g.fill();
+   g.strokeStyle='rgba(255,77,67,.95)';g.lineWidth=4;g.stroke();
+   g.save();g.translate(240,behind?69:80);g.rotate(direction==='left'?Math.PI:direction==='up'?-Math.PI/2:direction==='down'?Math.PI/2:0);
+   const chevron=(cx)=>{g.beginPath();g.moveTo(cx-28,-29);g.lineTo(cx+1,-29);g.lineTo(cx+32,0);g.lineTo(cx+1,29);g.lineTo(cx-28,29);g.lineTo(cx+2,0);g.closePath();g.strokeStyle='#ffe9e3';g.lineWidth=4;g.lineJoin='round';g.stroke();g.fillStyle='#ff302b';g.fill();};
+   chevron(-34);chevron(34);g.restore();
+   g.textAlign='center';g.fillStyle='#fff5f3';g.font='bold 39px system-ui,sans-serif';
+   g.fillText(direction==='left'?'TURN LEFT':direction==='right'?'TURN RIGHT':direction==='up'?'LOOK UP':'LOOK DOWN',240,behind?158:175);
+   if(behind){g.fillStyle='#ffb6ad';g.font='bold 25px system-ui,sans-serif';g.fillText('BEHIND YOU',240,195);}
+   headingCanvas.dataset.direction=direction;headingTexture.needsUpdate=true;
+ }
+ function updateTutorialHeading(target){
+   if(!tutorial?.active||!target||!lessonMarker.visible){hideTutorialHeading();return;}
+   if(headingState.target!==target){headingState.target=target;headingState.direction=null;headingState.behind=false;}
+   camera.getWorldPosition(headingEye);camera.getWorldQuaternion(headingQuat).invert();
+   headingVector.copy(lessonMarker.position).sub(headingEye).applyQuaternion(headingQuat);
+   // Use the active camera projection, including narrow portrait displays and the headset FOV.
+   const proj=camera.projectionMatrix.elements,tanY=1/Math.abs(proj[5]),tanX=1/Math.abs(proj[0]);
+   const result=tutorialHeading(headingVector.x,headingVector.y,headingVector.z,tanX,tanY,headingState);
+   headingState.direction=result.direction;headingState.behind=result.behind;
+   const xr=renderer.xr.isPresenting,dir=result.direction;headingCanvas.hidden=!dir||xr;headingMesh.visible=!!dir&&xr;
+   if(!dir)return;
+   drawTutorialHeading(dir,result.behind);
+   const lateral=Math.min(.72,Math.max(.32,1.45*tanX*.57));
+   headingMesh.position.set(dir==='left'?-lateral:dir==='right'?lateral:0,dir==='up'?.13:dir==='down'?-.39:-.055,-1.45);
+ }
  const markCanvas=document.createElement('canvas');markCanvas.width=256;markCanvas.height=256;
  {const g=markCanvas.getContext('2d');g.strokeStyle='#54e9d0';g.lineWidth=12;g.beginPath();g.arc(128,95,64,0,Math.PI*2);g.stroke();g.fillStyle='#54e9d0';g.beginPath();g.moveTo(100,167);g.lineTo(156,167);g.lineTo(128,221);g.fill();g.fillStyle='#e7fffa';g.font='bold 45px system-ui';g.textAlign='center';g.fillText('!',128,111);}
  const markTex=new THREE.CanvasTexture(markCanvas);markTex.colorSpace=THREE.SRGBColorSpace;
@@ -10529,7 +10594,7 @@ if(touchMode==='1'||(touchMode!=='0'&&touchMedia.matches)){
      shutterOpen:['Open the laser shutter','With the door closed, warning lamp on and correct goggles worn, press the red shutter button on top of the laser.',select+' A fixed beam dump terminates the simulated beam. Stay out of its path.',laser.userData.shutterBtn],
      shutterClose:['Close the laser shutter','Press the shutter button again. Red means closed; green means open.',select+' Always close the shutter before adjusting optics.',laser.userData.shutterBtn],
      lampOff:['Switch off the warning lamp','The shutter is closed. Switch off the LASER IN USE warning lamp beside the door.',select+' Check that the red sign goes dark.',lampSwitch],
-     gogglesOff:['Return the goggles','With the shutter closed, select the RED goggles label on the eyewear rack again to return them.',select+' The view returns to its normal colour.',goggleRack],
+     gogglesOff:['Return the goggles','With the shutter closed, select the RED goggles label on the eyewear rack again to return them.',select+' The view returns to its normal colour.',GOGGLES[2].group],
      widefield:['Use the microscope','Select Widefield on the microscope control panel below its monitor.',select+' Widefield uses its own illumination. Confocal needs an aligned laser.',microscope.userData.pad],
      focus:['Focus the microscope','Adjust a focus knob and watch the widefield image change.',vr?'Hold a side focus knob with grip/trigger; twist your wrist or move your hand up/down.':touch?'Touch and drag a side focus knob up/down.':'Drag a side focus knob up/down or scroll over it.',microscope.userData.knobs.coarse[0]],
      stage:['Move the specimen','Move the microscope stage with the little joystick beside its monitor.',vr?'Grab and tilt the joystick, or move your thumbstick while holding it.':touch?'Touch and drag the joystick sideways.':'Click and drag the joystick sideways.',joystick],
@@ -10571,7 +10636,7 @@ if(touchMode==='1'||(touchMode!=='0'&&touchMedia.matches)){
    for(const p of pointers)p.held=null;
    joystick.userData.tilt.set(0,0);orbit.enabled=!renderer.xr.isPresenting;
    scopeState.mode=0;scopeState.dirty=true;
-   lessonEl.hidden=true;lessonCard.visible=false;lessonMarker.visible=false;lessonRing.visible=false;
+   lessonEl.hidden=true;lessonCard.visible=false;lessonMarker.visible=false;lessonRing.visible=false;hideTutorialHeading();
    document.getElementById('hud').style.display=renderer.xr.isPresenting?'none':'';
    setTier('mirrors');game.level=0;panelSig='';
  }
@@ -10611,6 +10676,7 @@ if(touchMode==='1'||(touchMode!=='0'&&touchMedia.matches)){
    if(C.target==='ring'){lessonMarker.position.copy(lessonSpot).add(TABLE_PLANE).add(V(0,.17,0));lessonMarker.visible=true;}
    else if(C.target&&C.target.parent){C.target.getWorldPosition(lessonMarker.position);lessonMarker.position.y+=T.step==='grab'||T.step==='rotate'?.16:.19;lessonMarker.visible=true;}
    else lessonMarker.visible=false;
+   updateTutorialHeading(C.target);
    const subtitle=T.done?'COMPLETE':'LESSON '+(T.index+1)+' / '+(lessonIDs.length-1);
    const signature=[subtitle,C.title,C.task,C.hint,T.notice,xr].join('|');if(signature===T.sig)return;T.sig=signature;
    document.getElementById('lessonCount').textContent=subtitle;document.getElementById('lessonProgress').max=lessonIDs.length-1;document.getElementById('lessonProgress').value=T.index;
@@ -10620,14 +10686,14 @@ if(touchMode==='1'||(touchMode!=='0'&&touchMedia.matches)){
    g.fillStyle='#f0f8fa';g.font='bold 36px system-ui';g.fillText(C.title,24,102);
    g.font='29px system-ui';wrapText(g,C.task,24,144,976,35);
    g.fillStyle='#b2d4d7';g.font='25px system-ui';wrapText(g,T.notice||C.hint,24,234,976,30);
-   g.fillStyle='#79d7cc';g.font='19px system-ui';g.fillText('Wall board: restart / exit tutorial',24,326);lessonCardTex.needsUpdate=true;
+   g.fillStyle='#79d7cc';g.font='19px system-ui';g.fillText('Red arrows: turn to target   ·   Wall board: restart / exit',24,326);lessonCardTex.needsUpdate=true;
  }
  function drawTutorialBoard(){
    const T=tutorial,C=tutorialContent(),sig=[T.sig,game.hover].join('|');if(T.boardSig===sig)return;T.boardSig=sig;
    const g=pctx;g.fillStyle='#101e29';g.fillRect(0,0,PW,PH);g.fillStyle='#4bdcc9';g.fillRect(0,0,PW,8);g.font='bold 29px system-ui';g.fillText(T.done?'CONTROLS TUTORIAL COMPLETE':'CONTROLS TUTORIAL  ·  '+(T.index+1)+' / '+(lessonIDs.length-1),40,62);
    g.fillStyle='#223d46';g.fillRect(40,90,PW-80,9);g.fillStyle='#4bdcc9';g.fillRect(40,90,(PW-80)*T.index/(lessonIDs.length-1),9);
    g.fillStyle='#eef7f9';g.font='bold 54px system-ui';g.fillText(C.title,40,177);g.font='32px system-ui';wrapText(g,C.task,40,245,PW-80,42);g.fillStyle='#b9d4d8';g.font='29px system-ui';wrapText(g,T.notice||C.hint,40,412,PW-80,39);
-   g.fillStyle='#83d7c9';g.font='24px system-ui';g.fillText('Follow the teal marker to the relevant equipment.',40,600);
+   g.fillStyle='#83d7c9';g.font='24px system-ui';g.fillText('Follow the red turn arrows, then the teal equipment marker.',40,600);
    for(const b of buttonsFor('tutorial')){g.fillStyle=game.hover===b.id?'#397d7c':b.hot?'#176a69':'#263b48';g.beginPath();g.roundRect(b.x,b.y,b.w,b.h,12);g.fill();g.fillStyle='#effaff';g.font='bold 25px system-ui';g.textAlign='center';g.fillText(b.label,b.x+b.w/2,b.y+44);g.textAlign='left';}panelTex.needsUpdate=true;
  }
  document.getElementById('tutorialLaunch').onclick=()=>startTutorial();
